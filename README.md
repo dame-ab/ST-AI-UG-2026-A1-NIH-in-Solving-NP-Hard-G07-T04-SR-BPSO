@@ -66,8 +66,7 @@ python -m analysis.plots --ref srbpso
 
 ### Protocol (paper Section 4.1, Table 3)
 
-* Run q in 1..30: outer stratified split into K_out = min(5, n_min) folds and inner split into
-  K_in = min(3, n_min_tr) folds, both with seed q. Every optimiser in outer fold f uses seed 100 q + f.
+* For each run q in 1..30, perform an outer stratified split into K_out = min(5, n_min) folds and an inner split into   K_in = min(3, n_min_tr) folds, using seed q for both. Every optimiser in outer fold f uses seed 100 q + f.
   All methods share the splits, so results are paired by run for the Wilcoxon test.
 * Only the outer-training part is used during the search (relevance, z-scoring, wrapper);
   the outer test fold is used once, by a 3-NN trained on the selected genes.
