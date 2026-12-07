@@ -17,6 +17,7 @@ from common.optim import OptResult, budget
 
 
 def random_search(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict) -> OptResult:
+    """Random Search (B2) with the same evaluation budget as SR-BPSO; returns the best mask drawn."""
     N = fitness.N
     P, T = cfg["swarm"]["P"], cfg["swarm"]["T"]
     K_max = cfg["srbpso"]["K_max"]

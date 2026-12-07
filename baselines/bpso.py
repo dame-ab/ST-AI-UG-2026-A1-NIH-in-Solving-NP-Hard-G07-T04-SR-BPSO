@@ -20,10 +20,24 @@ from srbpso.relevance import anova_f, rank_genes
 
 
 def _sigmoid(v):
+    """S-shaped transfer function 1 / (1 + exp(-v))."""
     return 1.0 / (1.0 + np.exp(-v))
 
 
 def bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, genes: np.ndarray | None = None) -> OptResult:
+    """Standard binary PSO (B3), optionally restricted to a subset of genes.
+
+    Args:
+        fitness: shared wrapper fitness F over all N genes.
+        ctx: fold context (unused by B3; kept for the common metaheuristic signature).
+        rng: random generator seeded with 100 q + f.
+        cfg: experiment configuration (``swarm`` section).
+        genes: indices the swarm may search; ``None`` means all N genes (B3), a top-ANOVA
+            subset gives B5.
+
+    Returns:
+        gbest embedded back into a length-N mask, with its curves and ``search_dim`` in ``extra``.
+    """
     sw = cfg["swarm"]
     P, T = sw["P"], sw["T"]
     N = fitness.N
@@ -31,6 +45,7 @@ def bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, gene
     D = genes.size
 
     def evaluate(x):
+        # embed the D-dimensional particle into all N genes so F is comparable across methods
         full = np.zeros(N, dtype=bool)
         full[genes[x]] = True
         return fitness.evaluate(full)
@@ -72,6 +87,7 @@ def bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, gene
 
 
 def f500_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict) -> OptResult:
+    """B5: BPSO on the ``filter_top`` (500) genes with the highest ANOVA F on D_tr."""
     a = anova_f(ctx.X_tr, ctx.y_tr, ctx.n_classes)
     top = np.sort(rank_genes(a)[: cfg["baselines"]["filter_top"]])
     return bpso(fitness, ctx, rng, cfg, genes=top)

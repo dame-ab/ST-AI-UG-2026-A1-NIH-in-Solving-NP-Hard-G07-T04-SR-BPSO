@@ -17,6 +17,7 @@ from common.optim import OptResult
 
 
 def bgwo(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict) -> OptResult:
+    """Binary grey wolf optimiser (B4) on all N genes; returns the alpha wolf as the best mask."""
     sw = cfg["swarm"]
     P, T = sw["P"], sw["T"]
     N = fitness.N
@@ -32,6 +33,7 @@ def bgwo(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict) -> O
     leaders = [(float(F[i]), float(E[i]), X[i].copy()) for i in order[:3]]
 
     def update_leaders(f, e, x):
+        """Insert (f, e, x) into the sorted top-3 if it beats a leader and is not already one."""
         nonlocal leaders
         for k, (lf, _, lx) in enumerate(leaders):
             if f < lf:
