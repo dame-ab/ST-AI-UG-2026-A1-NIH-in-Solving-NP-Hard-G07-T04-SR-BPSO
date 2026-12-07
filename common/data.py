@@ -23,6 +23,8 @@ DATASETS = ("colon", "ALLAML", "GLIOMA", "lung", "Prostate_GE")
 
 @dataclass(frozen=True)
 class Dataset:
+    """One benchmark loaded into memory, with labels remapped to ``0..C-1``."""
+
     name: str
     X: np.ndarray          # (n, N) float64 expression matrix
     y: np.ndarray          # (n,) int labels remapped to 0..C-1 (sorted original label order)
@@ -31,23 +33,39 @@ class Dataset:
 
     @property
     def n(self) -> int:
+        """Number of samples (rows of ``X``)."""
         return self.X.shape[0]
 
     @property
     def N(self) -> int:
+        """Number of genes (columns of ``X``)."""
         return self.X.shape[1]
 
     @property
     def C(self) -> int:
+        """Number of classes."""
         return len(self.labels)
 
 
 def dataset_path(name: str, data_dir: Path = DATA_DIR) -> Path:
+    """Local path of ``name``.mat inside ``data_dir`` (the file may not exist yet)."""
     return Path(data_dir) / f"{name}.mat"
 
 
 def download(name: str, data_dir: Path = DATA_DIR, force: bool = False) -> Path:
-    """Download ``name``.mat into ``data_dir`` unless it is already present."""
+    """Download ``name``.mat into ``data_dir`` unless it is already present.
+
+    The file is written to a ``.part`` file first and renamed only when complete, so an
+    interrupted download never leaves a truncated ``.mat`` behind.
+
+    Args:
+        name: one of ``DATASETS``.
+        data_dir: target directory (created if missing).
+        force: download again even if the file exists.
+
+    Returns:
+        Path of the downloaded file.
+    """
     if name not in DATASETS:
         raise ValueError(f"unknown dataset {name!r}; expected one of {DATASETS}")
     path = dataset_path(name, data_dir)
@@ -63,6 +81,7 @@ def download(name: str, data_dir: Path = DATA_DIR, force: bool = False) -> Path:
 
 
 def _sha256(path: Path) -> str:
+    """SHA-256 hex digest of a file, read in 1 MiB chunks."""
     h = hashlib.sha256()
     with open(path, "rb") as fh:
         for chunk in iter(lambda: fh.read(1 << 20), b""):
@@ -71,6 +90,20 @@ def _sha256(path: Path) -> str:
 
 
 def load_dataset(name: str, data_dir: Path = DATA_DIR, auto_download: bool = True) -> Dataset:
+    """Load a benchmark and check that it is well formed.
+
+    Args:
+        name: one of ``DATASETS``.
+        data_dir: directory holding the ``.mat`` files.
+        auto_download: fetch the file if it is missing; otherwise raise.
+
+    Returns:
+        The dataset with float64 ``X`` and integer labels ``y`` in ``0..C-1``.
+
+    Raises:
+        FileNotFoundError: if the file is missing and ``auto_download`` is False.
+        ValueError: if ``X`` and ``Y`` disagree in length or ``X`` has non-finite values.
+    """
     path = dataset_path(name, data_dir)
     if not path.exists():
         if not auto_download:
@@ -79,7 +112,7 @@ def load_dataset(name: str, data_dir: Path = DATA_DIR, auto_download: bool = Tru
     mat = sio.loadmat(path)
     X = np.asarray(mat["X"], dtype=np.float64)
     y_raw = np.asarray(mat["Y"]).ravel()
-    labels, y = np.unique(y_raw, return_inverse=True)
+    labels, y = np.unique(y_raw, return_inverse=True)   # remap e.g. {1, 2} or {-1, 1} to {0, 1}
     if X.shape[0] != y.shape[0]:
         raise ValueError(f"{name}: X has {X.shape[0]} rows but Y has {y.shape[0]}")
     if not np.isfinite(X).all():
