@@ -39,6 +39,7 @@ def load_logs(log_dir: Path = LOG_DIR) -> dict[tuple[str, str], dict[int, dict]]
 
 
 def _fold_mean(log: dict, key: str):
+    """Mean of ``key`` over the folds of one run log (NaN if no fold has it)."""
     vals = [f[key] for f in log["folds"] if f.get(key) is not None]
     return float(np.mean(vals)) if vals else np.nan
 

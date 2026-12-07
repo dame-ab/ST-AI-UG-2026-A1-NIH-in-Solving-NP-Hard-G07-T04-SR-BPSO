@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+from pathlib import Path
 
 import numpy as np
 from scipy.stats import wilcoxon
@@ -68,6 +69,7 @@ def paired_wilcoxon(a: dict[int, float], b: dict[int, float]) -> tuple[float, in
 
 
 def _stats(vals: list[float], best: str) -> tuple[float, float, float]:
+    """(mean, sample std, best) of the non-NaN values; ``best`` is "max" or "min"."""
     v = np.array([x for x in vals if not np.isnan(x)], dtype=float)
     if v.size == 0:
         return math.nan, math.nan, math.nan
@@ -75,11 +77,13 @@ def _stats(vals: list[float], best: str) -> tuple[float, float, float]:
 
 
 def _group(name: str) -> str:
+    """Registry group of a row ("main" / "ablation"); expanded Lasso rows count as "main"."""
     return METHODS[name].group if name in METHODS else "main"
 
 
 # ---- tables -----------------------------------------------------------------------------------
 def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
+    """Summary rows of the main comparison on one dataset, with Holm-adjusted p-values vs. ``ref``."""
     main = {m: v for m, v in rows.items() if _group(m) == "main"}
     meta = [m for m, v in main.items() if next(iter(v.values()))["kind"] == "metaheuristic"]
     # optimality gap reference: best run-mean F over the compared metaheuristics, per run
@@ -114,6 +118,7 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
 
 
 def ablation_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
+    """Summary rows of the ablation study on one dataset: each variant against the full ``ref``."""
     if ref not in rows:
         return []
     variants = [m for m in rows if _group(m) == "ablation"]
@@ -146,22 +151,26 @@ def ablation_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
 
 # ---- output -----------------------------------------------------------------------------------
 def _fmt_p(p: float) -> str:
+    """Format a p-value for LaTeX ("--" when missing)."""
     if p is None or (isinstance(p, float) and math.isnan(p)):
         return "--"
     return "$<0.001$" if p < 1e-3 else f"{p:.3f}"
 
 
 def _f(x, nd=4, pct=False):
+    """Format a number with ``nd`` decimals, or as a percentage ("--" when missing)."""
     if x is None or (isinstance(x, float) and math.isnan(x)):
         return "--"
     return f"{x:.2f}\\%" if pct else f"{x:.{nd}f}"
 
 
 def _tex_escape(s: str) -> str:
+    """Escape the LaTeX special characters that occur in method and dataset names."""
     return s.replace("_", r"\_").replace("%", r"\%")
 
 
 def write_csv(path, rows: list[dict]) -> None:
+    """Write dict rows to CSV; the header is the union of keys in first-seen order."""
     if not rows:
         return
     keys: list[str] = []
@@ -174,6 +183,7 @@ def write_csv(path, rows: list[dict]) -> None:
 
 
 def comparison_tex(all_rows: list[dict], ref: str) -> str:
+    """LaTeX tabular of the main comparison; the best mean accuracy per dataset is bold."""
     lines = [r"\begin{tabular}{llcccccc}", r"\toprule",
              r"Dataset & Method & Acc. mean $\pm$ std & Best acc. & $\lVert\mathbf{s}\rVert_0$ & "
              r"$F$ mean $\pm$ std & Gap (pp) & $p$ (Holm) \\", r"\midrule"]
@@ -198,6 +208,7 @@ def comparison_tex(all_rows: list[dict], ref: str) -> str:
 
 
 def ablation_tex(all_rows: list[dict], ref: str) -> str:
+    """LaTeX tabular of the ablation study."""
     lines = [r"\begin{tabular}{llccccc}", r"\toprule",
              r"Dataset & Variant & $F$ mean $\pm$ std & $\Delta F$ (pp) & Acc. mean & "
              r"$\lVert\mathbf{s}\rVert_0$ & $p_F$ (Holm) \\", r"\midrule"]
@@ -216,6 +227,7 @@ def ablation_tex(all_rows: list[dict], ref: str) -> str:
 
 
 def main(argv=None) -> int:
+    """Command-line entry point: build every table from the logs and print a summary."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ref", default="srbpso", help="reference method for the paired tests")
     ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
@@ -235,7 +247,6 @@ def main(argv=None) -> int:
         comp += comparison_rows(rows, d, args.ref)
         abl += ablation_rows(rows, d, args.ref)
 
-    from pathlib import Path
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     write_csv(out / "per_run.csv", per_run)

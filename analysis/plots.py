@@ -74,14 +74,17 @@ plt.rcParams.update({
 
 
 def _style(m: str):
+    """Colour, line style and marker of a method (grey fallback for unknown names)."""
     return ABL_STYLE.get(m) or STYLE.get(m) or ("#999999", "-", "o")
 
 
 def _label(m: str) -> str:
+    """Display label of a method from the registry, or the raw name."""
     return METHODS[m].label if m in METHODS else m
 
 
 def _grid(n: int):
+    """Figure with ``n`` panels in up to three columns; unused panels are hidden."""
     cols = min(3, n)
     rows = math.ceil(n / cols)
     fig, axes = plt.subplots(rows, cols, figsize=(3.3 * cols, 2.6 * rows), squeeze=False)
@@ -91,6 +94,7 @@ def _grid(n: int):
 
 
 def _finish(fig, handles, labels, path: Path):
+    """Add the shared legend, save the figure as SVG (and PNG if requested) and close it."""
     if handles:
         fig.legend(handles, labels, loc="lower center", ncol=min(len(labels), 5),
                    bbox_to_anchor=(0.5, -0.01), fontsize=8, handlelength=3)
@@ -105,6 +109,7 @@ def _finish(fig, handles, labels, path: Path):
 
 def convergence(logs, datasets, methods, path: Path, key="curve", ylabel="best-so-far fitness $F$",
                 band=True):
+    """One panel per dataset: mean of a per-iteration curve over runs, with a +/- 1 std band."""
     ds = [d for d in datasets if any(mean_curves(logs, d, m, key) is not None for m in methods)]
     if not ds:
         return
@@ -130,6 +135,7 @@ def convergence(logs, datasets, methods, path: Path, key="curve", ylabel="best-s
 
 
 def boxplots(rows_by_ds: dict, methods_order, path: Path, field="acc", ylabel="test accuracy"):
+    """One panel per dataset: distribution of a per-run value over the 30 runs for each method."""
     ds = [d for d, rows in rows_by_ds.items() if rows]
     if not ds:
         return
@@ -160,6 +166,7 @@ def boxplots(rows_by_ds: dict, methods_order, path: Path, field="acc", ylabel="t
 
 
 def main(argv=None) -> int:
+    """Command-line entry point: draw every figure from the logs."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ref", default="srbpso")
     ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
