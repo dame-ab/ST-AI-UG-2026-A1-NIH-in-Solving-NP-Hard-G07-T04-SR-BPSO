@@ -4,13 +4,13 @@ The 30 runs are split by dataset across the team's laptops. Every run is fixed b
 your laptop produces exactly the same numbers as any other; only the recorded run time differs.
 That is why **each dataset runs completely on one laptop**.
 
-| Dataset | Who runs it |
-|---------|-------------|
-| colon | Dame (main laptop) |
-| GLIOMA | Dame (main laptop) |
-| ALLAML | teammate 1: ____________ |
-| lung | teammate 2: ____________ |
-| Prostate_GE | teammate 3: ____________ |
+| Dataset | Who runs it | Approx. time (8-thread laptop) |
+|---------|-------------|------|
+| colon | Person 1 - Dame (main laptop) | 15 min |
+| GLIOMA | Person 1 - Dame (main laptop) | 25 min |
+| Prostate_GE | Person 1 - Dame (main laptop, after GLIOMA) | 50-60 min |
+| lung | Person 2 | 60-70 min |
+| ALLAML | Person 3 | 45-50 min |
 
 Each dataset runs 11 methods x 30 runs = 330 runs and takes about 1–1.5 hours on an 8-thread laptop.
 
