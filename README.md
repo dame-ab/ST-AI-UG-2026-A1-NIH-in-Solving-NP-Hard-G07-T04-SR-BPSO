@@ -16,8 +16,8 @@ AAU SITE · Selected Topics in AI (ST-AI-2026) · Assignment 2 · Group 07 · To
 
 ```
 common/        config, dataset loader, nested stratified CV, from-scratch 3-NN, wrapper fitness F (Eq. 3-4)
-srbpso/        SR-BPSO engine and sparsity-repair operator (step 2)
-baselines/     B1 Lasso, B2 Random Search (B3 BPSO, B4 BGWO, B5 F-500+BPSO: step 2)
+srbpso/        SR-BPSO: relevance seeding (Eqs. 5-6), sparsity repair (Alg. 2), engine (Alg. 1) + ablation switches
+baselines/     B1 Lasso, B2 Random Search, B3 BPSO, B4 BGWO, B5 F-500+BPSO
 experiments/   method registry, 30-run runner, dataset profiling
 analysis/      Wilcoxon signed-rank + Holm statistics, LaTeX/CSV tables, SVG figures
 configs/       default.json - the fixed settings of paper Table 3
@@ -42,8 +42,9 @@ All commands run from the repository root.
 # 1. download the five benchmarks and regenerate paper Table 4
 python -m experiments.profile_datasets
 
-# 2. sanity tests
+# 2. sanity tests (test_srbpso reproduces the numerical walkthrough, paper Table 2)
 python -m tests.test_core
+python -m tests.test_srbpso
 
 # 3. 30 independent runs (resumable: finished runs are skipped)
 python -m experiments.run --methods main --datasets all --runs 1-30 --jobs 8
@@ -70,6 +71,18 @@ python -m analysis.plots --ref srbpso
   closest to, and not above, SR-BPSO's subset size in the same run and fold) is computed afterwards
   in `analysis/stats.py` without refitting.
 * Each run is pinned to one BLAS thread; runs are distributed over processes.
+
+## Methods and ablation variants
+
+| Name | Method | Notes |
+|------|--------|-------|
+| `srbpso` | SR-BPSO (ours) | Algorithm 1, Table 3 settings |
+| `lasso` | B1 Lasso | expands to Lasso-CV / Lasso-matched, each with Lasso and 3-NN classifiers |
+| `random_search` | B2 Random Search | 3,040 masks, size ~ U{1..K_max} |
+| `bpso` | B3 binary PSO | S-shaped transfer, Bernoulli(0.5) init, penalty-only sparsity |
+| `bgwo` | B4 binary GWO | GWO update + sigmoid binarisation, penalty-only sparsity |
+| `f500_bpso` | B5 F-500 + BPSO | B3 on the 500 top-ANOVA genes |
+| `srbpso_V1`..`V5` | ablations | w/o seeding, time-varying transfer, repair, redundancy phase, mutation |
 
 ## Constraints
 

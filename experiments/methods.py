@@ -36,13 +36,23 @@ def register(method: Method) -> None:
     METHODS[method.name] = method
 
 
-# ---- baselines ------------------------------------------------------------------------------
+# ---- proposed method ------------------------------------------------------------------------
+register(Method("srbpso", "metaheuristic", "srbpso.engine:sr_bpso", "SR-BPSO"))
+# ---- baselines (B1-B5) ----------------------------------------------------------------------
 register(Method("lasso", "selector", "baselines.lasso:run_lasso_fold", "Lasso"))
 register(Method("random_search", "metaheuristic", "baselines.random_search:random_search", "Random Search"))
-# Step 2 (registered once implemented): B3 bpso, B4 bgwo, B5 f500_bpso
-# ---- proposed method and ablation variants (step 2) ----------------------------------------
-# register(Method("srbpso", "metaheuristic", "srbpso.engine:sr_bpso", "SR-BPSO"))
-# register(Method("srbpso_V1", ..., kwargs={"seeding": False}, group="ablation")) ... V5
+register(Method("bpso", "metaheuristic", "baselines.bpso:bpso", "BPSO"))
+register(Method("bgwo", "metaheuristic", "baselines.bgwo:bgwo", "BGWO"))
+register(Method("f500_bpso", "metaheuristic", "baselines.bpso:f500_bpso", "F-500+BPSO"))
+# ---- ablation variants (RQ3): exactly one operator switched off ----------------------------
+for _vid, _kw, _lab in [
+    ("V1", {"seeding": False}, "V1: w/o relevance seeding"),
+    ("V2", {"time_varying": False}, "V2: w/o time-varying transfer"),
+    ("V3", {"repair": False}, "V3: w/o sparsity repair"),
+    ("V4", {"redundancy": False}, "V4: w/o redundancy phase"),
+    ("V5", {"mutation": False}, "V5: w/o stagnation mutation"),
+]:
+    register(Method(f"srbpso_{_vid}", "metaheuristic", "srbpso.engine:sr_bpso", _lab, kwargs=_kw, group="ablation"))
 
 
 def get(name: str) -> Method:
