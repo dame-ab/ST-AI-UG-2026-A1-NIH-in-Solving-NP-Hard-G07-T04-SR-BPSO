@@ -18,6 +18,22 @@ from .knn import _knn_core, zscore_stats
 
 
 class WrapperFitness:
+    """Callable fitness F(s) for one outer fold.
+
+    Args:
+        X_tr: outer-training expression matrix (n_tr x N); the outer test fold is never seen here.
+        y_tr: outer-training labels.
+        inner_folds: ``(train_idx, val_idx)`` pairs relative to ``X_tr``.
+        n_classes: number of classes C.
+        alpha: weight of the error term in Eq. (3) (0.99 in Table 3).
+        k: neighbours of the 3-NN wrapper.
+        cache: memoise F by mask, so re-visited masks are not re-classified.
+
+    Attributes:
+        N: number of genes.
+        n_evals: number of calls so far; every call counts against the evaluation budget.
+    """
+
     def __init__(self, X_tr: np.ndarray, y_tr: np.ndarray, inner_folds, n_classes: int,
                  alpha: float = 0.99, k: int = 3, cache: bool = True):
         self.N = X_tr.shape[1]
@@ -48,7 +64,7 @@ class WrapperFitness:
         mask = np.asarray(mask, dtype=bool)
         key = None
         if self._cache is not None:
-            key = np.packbits(mask).tobytes()
+            key = np.packbits(mask).tobytes()   # compact, hashable form of the mask
             hit = self._cache.get(key)
             if hit is not None:
                 return hit
@@ -60,4 +76,5 @@ class WrapperFitness:
         return out
 
     def __call__(self, mask: np.ndarray) -> float:
+        """Return F only; shorthand for ``evaluate(mask)[0]``."""
         return self.evaluate(mask)[0]

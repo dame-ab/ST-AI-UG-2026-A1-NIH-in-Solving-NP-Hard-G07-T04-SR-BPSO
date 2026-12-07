@@ -11,6 +11,10 @@ import numpy as np
 
 
 def zscore_stats(X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Column means and population standard deviations of ``X``.
+
+    A constant column gets std 1 instead of 0, so z-scoring it gives 0 rather than NaN.
+    """
     mu = X.mean(axis=0)
     sd = X.std(axis=0)
     sd = np.where(sd == 0, 1.0, sd)
@@ -28,6 +32,10 @@ def knn_predict(X_tr: np.ndarray, y_tr: np.ndarray, X_te: np.ndarray, n_classes:
 
 
 def _knn_core(A: np.ndarray, y_tr: np.ndarray, B: np.ndarray, n_classes: int, k: int) -> np.ndarray:
+    """Majority vote of the ``k`` nearest rows of ``A`` for every row of ``B``.
+
+    ``A`` and ``B`` must already be standardised. ``k`` is capped at the number of training rows.
+    """
     # squared Euclidean distances, (n_te, n_tr); exact enough for ranking and clipped at 0
     d2 = (B * B).sum(1)[:, None] + (A * A).sum(1)[None, :] - 2.0 * B @ A.T
     np.maximum(d2, 0.0, out=d2)
@@ -39,4 +47,5 @@ def _knn_core(A: np.ndarray, y_tr: np.ndarray, B: np.ndarray, n_classes: int, k:
 
 
 def accuracy(y_true: np.ndarray, y_pred: np.ndarray) -> float:
+    """Fraction of correctly predicted labels."""
     return float(np.mean(y_true == y_pred))
