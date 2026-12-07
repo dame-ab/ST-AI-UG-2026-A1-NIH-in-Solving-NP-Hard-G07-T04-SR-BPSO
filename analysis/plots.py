@@ -153,6 +153,8 @@ def boxplots(rows_by_ds: dict, methods_order, path: Path, field="acc", ylabel="t
         ax.set_xticklabels([rows[m][next(iter(rows[m]))]["label"] for m in ms], rotation=35, ha="right", fontsize=7.5)
         ax.set_title(d, fontsize=9, color=TEXT, loc="left")
         ax.set_ylabel(ylabel)
+        if field == "size":  # sizes span ~10 to ~3,500 genes: log scale keeps the sparse methods readable
+            ax.set_yscale("log")
         ax.grid(axis="x", visible=False)
     _finish(fig, [], [], path)
 

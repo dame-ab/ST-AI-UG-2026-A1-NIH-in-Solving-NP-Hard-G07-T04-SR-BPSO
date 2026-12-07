@@ -8,7 +8,11 @@ applied across the comparisons on each dataset (separately for the accuracy test
 fitness tests).
 
 Optimality gap (metaheuristics only): for run q, F*_q is the lowest run-mean fitness reached by
-any compared metaheuristic; gap = mean_q (F_q - F*_q) / F*_q * 100 %.
+any compared metaheuristic; gap = mean_q (F_q - F*_q) * 100, in percentage points of F. It is
+absolute, not relative: F* can be ~1e-5 (zero inner-CV error), which makes a ratio meaningless.
+With alpha = 0.99, one point of F is almost one point of inner-CV error rate.
+The ablation table reports Delta F the same way, (F_variant - F_full) * 100 percentage points,
+next to the relative change.
 
     python -m analysis.stats --ref srbpso
 
@@ -93,7 +97,7 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         row["size_mean"], row["size_std"], _ = _stats([r["size"] for r in v.values()], "min")
         row["F_mean"], row["F_std"], row["F_best"] = _stats(list(fit.values()), "min")
         row["time_mean"], _, _ = _stats([r["time"] for r in v.values()], "min")
-        row["gap_pct"] = (float(np.mean([(fit[q] - f_star[q]) / f_star[q] * 100 for q in fit if q in f_star]))
+        row["gap_pp"] = (float(np.mean([(fit[q] - f_star[q]) * 100 for q in fit if q in f_star]))
                           if m in meta and f_star else math.nan)
         if m != ref and ref in main:
             row["p_acc"], row["n_pairs"], row["dmed_acc"] = paired_wilcoxon({q: r["acc"] for q, r in main[ref].items()}, acc)
@@ -127,6 +131,7 @@ def ablation_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         row["acc_mean"], row["acc_std"], _ = _stats([r["acc"] for r in v.values()], "max")
         row["size_mean"], _, _ = _stats([r["size"] for r in v.values()], "min")
         row["time_mean"], _, _ = _stats([r["time"] for r in v.values()], "min")
+        row["dF_pp"] = (row["F_mean"] - fmean) * 100 if m != ref else 0.0
         row["dF_pct"] = (row["F_mean"] - fmean) / fmean * 100 if m != ref else 0.0
         if m != ref:
             row["p_F"], row["n_pairs"], row["dmed_F"] = paired_wilcoxon(fF, F)
@@ -171,7 +176,7 @@ def write_csv(path, rows: list[dict]) -> None:
 def comparison_tex(all_rows: list[dict], ref: str) -> str:
     lines = [r"\begin{tabular}{llcccccc}", r"\toprule",
              r"Dataset & Method & Acc. mean $\pm$ std & Best acc. & $\lVert\mathbf{s}\rVert_0$ & "
-             r"$F$ mean $\pm$ std & Gap (\%) & $p$ (Holm) \\", r"\midrule"]
+             r"$F$ mean $\pm$ std & Gap (pp) & $p$ (Holm) \\", r"\midrule"]
     datasets = list(dict.fromkeys(r["dataset"] for r in all_rows))
     for d in datasets:
         rs = [r for r in all_rows if r["dataset"] == d]
@@ -186,7 +191,7 @@ def comparison_tex(all_rows: list[dict], ref: str) -> str:
             if r["method"] == ref:
                 name = r"\textbf{" + name + " (ours)}"
             lines.append(f"{_tex_escape(d) if i == 0 else ''} & {name} & {acc} & {r['acc_best']:.4f} & "
-                         f"{r['size_mean']:.1f} & {F} & {_f(r['gap_pct'], pct=True).replace(chr(92) + '%', '')} & {p} \\\\")
+                         f"{r['size_mean']:.1f} & {F} & {_f(r['gap_pp'], 2)} & {p} \\\\")
         lines.append(r"\midrule" if d != datasets[-1] else r"\bottomrule")
     lines.append(r"\end{tabular}")
     return "\n".join(lines) + "\n"
@@ -194,14 +199,14 @@ def comparison_tex(all_rows: list[dict], ref: str) -> str:
 
 def ablation_tex(all_rows: list[dict], ref: str) -> str:
     lines = [r"\begin{tabular}{llccccc}", r"\toprule",
-             r"Dataset & Variant & $F$ mean $\pm$ std & $\Delta F$ (\%) & Acc. mean & "
+             r"Dataset & Variant & $F$ mean $\pm$ std & $\Delta F$ (pp) & Acc. mean & "
              r"$\lVert\mathbf{s}\rVert_0$ & $p_F$ (Holm) \\", r"\midrule"]
     datasets = list(dict.fromkeys(r["dataset"] for r in all_rows))
     for d in datasets:
         rs = [r for r in all_rows if r["dataset"] == d]
         for i, r in enumerate(rs):
             name = _tex_escape(r["label"])
-            dF = "ref." if r["method"] == ref else f"{r['dF_pct']:+.2f}"
+            dF = "ref." if r["method"] == ref else f"{r['dF_pp']:+.2f}"
             p = "ref." if r["method"] == ref else _fmt_p(r.get("p_F_holm", math.nan))
             lines.append(f"{_tex_escape(d) if i == 0 else ''} & {name} & {r['F_mean']:.4f} $\\pm$ {r['F_std']:.4f} & "
                          f"{dF} & {r['acc_mean']:.4f} & {r['size_mean']:.1f} & {p} \\\\")
@@ -244,7 +249,7 @@ def main(argv=None) -> int:
     for r in comp:
         p = r.get("p_acc_holm", math.nan)
         print(f"{r['dataset']:12s} {r['label']:22s} acc {r['acc_mean']:.4f}+/-{r['acc_std']:.4f}  "
-              f"|s| {r['size_mean']:6.1f}  F {_f(r['F_mean'])}  gap {_f(r['gap_pct'], 2)}  "
+              f"|s| {r['size_mean']:6.1f}  F {_f(r['F_mean'])}  gap {_f(r['gap_pp'], 2)}pp  "
               f"p_holm {_fmt_p(p).replace('$', '')}  (n={r['runs']})")
     if not any(r["method"] == args.ref for r in comp):
         print(f"note: reference method {args.ref!r} has no logs yet; p-values and Lasso-matched rows are omitted")
