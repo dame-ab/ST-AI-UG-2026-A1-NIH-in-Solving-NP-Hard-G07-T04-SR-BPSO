@@ -53,6 +53,20 @@ def flip(s, v, u):
 def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *,
             seeding: bool = True, time_varying: bool = True, repair: bool = True,
             redundancy: bool = True, mutation: bool = True) -> OptResult:
+    """Run SR-BPSO (Algorithm 1) on one outer fold.
+
+    Args:
+        fitness: wrapper fitness F built on the outer-training part; also counts evaluations.
+        ctx: fold context exposing ``X_tr``, ``y_tr`` and ``n_classes`` (outer-training data only).
+        rng: random generator seeded with 100 q + f, the only source of randomness.
+        cfg: experiment configuration (``swarm`` and ``srbpso`` sections of Table 3).
+        seeding, time_varying, repair, redundancy, mutation: ablation switches; setting one to
+            False gives variant V1..V5 (see the module docstring).
+
+    Returns:
+        The best mask found (gbest) with its F and E_CV, the per-iteration best-so-far and
+        subset-size curves, the evaluation count, and mutation and repair diagnostics.
+    """
     sw, sp = cfg["swarm"], cfg["srbpso"]
     P, T = sw["P"], sw["T"]
     w_max, w_min, c1, c2 = sw["w_max"], sw["w_min"], sw["c1"], sw["c2"]
@@ -88,10 +102,10 @@ def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *
     sizes = Pb.sum(axis=1)
     i_star = int(np.lexsort((np.arange(P), sizes, Fp))[0])
     g, Fg, Eg = Pb[i_star].copy(), float(Fp[i_star]), float(Ep[i_star])
-    c = 0
+    c = 0                                          # iterations since gbest last improved
 
     curve, size_curve, mean_size = [Fg], [int(g.sum())], [float(S.sum(1).mean())]
-    n_mut, n_mut_acc = 0, 0
+    n_mut, n_mut_acc = 0, 0                        # stagnation mutations tried / accepted
     for t in range(T):                                                            # line 9
         w = inertia(t, T, w_max, w_min)
         vbar = velocity_bound(t, T, v_max, v_end)
