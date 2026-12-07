@@ -12,6 +12,11 @@ AAU SITE · Selected Topics in AI (ST-AI-2026) · Assignment 2 · Group 07 · To
 | 4 | Shmuye Ayalneh | UGR/7284/15 |
 | 5 | Yamlak Negash | UGR/2910/15 |
 
+## Results
+
+All 1,650 runs (5 datasets x 11 methods x 30 runs) are in `results/logs/`. Findings, tables and
+figures: [results/RESULTS_SUMMARY.md](results/RESULTS_SUMMARY.md).
+
 ## Repository layout
 
 ```
