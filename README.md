@@ -160,6 +160,26 @@ python -m analysis.plots --ref srbpso
 | `f500_bpso` | B5 F-500 + BPSO | B3 on the 500 top-ANOVA genes |
 | `srbpso_V1`..`V5` | ablations | w/o seeding, time-varying transfer, repair, redundancy phase, mutation |
 
+## Coding standards
+
+Contributions follow these conventions (editor settings are in [`.editorconfig`](.editorconfig)):
+
+- **Style:** PEP 8, 4-space indentation, lines up to 120 characters. Every module with code
+  starts with `from __future__ import annotations`; package `__init__.py` files hold only a
+  docstring.
+- **Docstrings:** every module, public class and public function has one. Module docstrings name
+  the paper section or equation they implement; function docstrings use `Args:` / `Returns:` /
+  `Raises:` sections where the arguments are not obvious.
+- **Paper notation:** variable names follow the paper (`P`, `T`, `K_max`, `phi`, `S`, `V`), so the
+  code can be checked line by line against Algorithm 1 and Algorithm 2.
+- **Reproducibility:** all randomness comes from the `numpy.random.Generator` passed in (seed
+  100 q + f); no module-level random state. Fixed settings live only in `configs/default.json`.
+- **No leakage:** a method may only see the outer-training part; the outer test fold is used once,
+  by the runner.
+- **Behaviour changes** to an optimiser invalidate the committed logs in `results/logs/`; re-run
+  the affected methods before committing such a change. Documentation-only changes must leave
+  `python -m analysis.stats` output unchanged.
+
 ## Constraints
 
 - No metaheuristic libraries (DEAP, NiaPy, PySwarms). All optimisers and the 3-NN wrapper are NumPy.

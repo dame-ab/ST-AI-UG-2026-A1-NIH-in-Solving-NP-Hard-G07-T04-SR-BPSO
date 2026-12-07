@@ -24,7 +24,8 @@ def _sigmoid(v):
     return 1.0 / (1.0 + np.exp(-v))
 
 
-def bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, genes: np.ndarray | None = None) -> OptResult:
+def bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict,
+         genes: np.ndarray | None = None) -> OptResult:
     """Standard binary PSO (B3), optionally restricted to a subset of genes.
 
     Args:

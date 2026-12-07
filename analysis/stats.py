@@ -104,7 +104,8 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         row["gap_pp"] = (float(np.mean([(fit[q] - f_star[q]) * 100 for q in fit if q in f_star]))
                           if m in meta and f_star else math.nan)
         if m != ref and ref in main:
-            row["p_acc"], row["n_pairs"], row["dmed_acc"] = paired_wilcoxon({q: r["acc"] for q, r in main[ref].items()}, acc)
+            ref_acc = {q: r["acc"] for q, r in main[ref].items()}
+            row["p_acc"], row["n_pairs"], row["dmed_acc"] = paired_wilcoxon(ref_acc, acc)
             if m in meta:
                 row["p_F"], _, row["dmed_F"] = paired_wilcoxon({q: r["fitness"] for q, r in main[ref].items()}, fit)
         out.append(row)
@@ -112,7 +113,8 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         adj = holm([r.get(key, math.nan) for r in out])
         for r, a in zip(out, adj):
             r[key + "_holm"] = a
-    order = {m: i for i, m in enumerate(list(METHODS) + ["lasso_cv", "lasso_cv_knn", "lasso_matched", "lasso_matched_knn"])}
+    lasso_rows = ["lasso_cv", "lasso_cv_knn", "lasso_matched", "lasso_matched_knn"]
+    order = {m: i for i, m in enumerate(list(METHODS) + lasso_rows)}
     out.sort(key=lambda r: (r["method"] == ref, order.get(r["method"], 99)))
     return out
 
@@ -140,7 +142,8 @@ def ablation_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         row["dF_pct"] = (row["F_mean"] - fmean) / fmean * 100 if m != ref else 0.0
         if m != ref:
             row["p_F"], row["n_pairs"], row["dmed_F"] = paired_wilcoxon(fF, F)
-            row["p_acc"], _, _ = paired_wilcoxon({q: r["acc"] for q, r in full.items()}, {q: r["acc"] for q, r in v.items()})
+            row["p_acc"], _, _ = paired_wilcoxon({q: r["acc"] for q, r in full.items()},
+                                                 {q: r["acc"] for q, r in v.items()})
         out.append(row)
     for key in ("p_F", "p_acc"):
         adj = holm([r.get(key, math.nan) for r in out])
@@ -243,7 +246,8 @@ def main(argv=None) -> int:
             continue
         for m, v in rows.items():
             for q, r in sorted(v.items()):
-                per_run.append({"dataset": d, "method": m, "run": q, **{k: r[k] for k in ("acc", "size", "fitness", "time")}})
+                per_run.append({"dataset": d, "method": m, "run": q,
+                                **{k: r[k] for k in ("acc", "size", "fitness", "time")}})
         comp += comparison_rows(rows, d, args.ref)
         abl += ablation_rows(rows, d, args.ref)
 
