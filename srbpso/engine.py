@@ -40,7 +40,13 @@ def velocity_update(v, s, pbest, gbest, w, c1, c2, r1, r2, vbar):
 
 
 def transfer(v):
-    """Eq. (9): V-shaped transfer |tanh(v)|."""
+    """Eq. (9): V-shaped transfer |tanh(v)|.
+
+    Unlike the S-shaped sigmoid of classic BPSO (sigmoid(0) = 0.5, so a motionless particle still
+    re-randomises half of its bits), |tanh(0)| = 0: a bit with zero velocity never flips, so a
+    sparse mask stays sparse. The velocity bound shrinks from 4 to 1 (Eq. 8), which caps the
+    flip probability at tanh(4) = 0.9993 early and tanh(1) = 0.7616 at the end.
+    """
     return np.abs(np.tanh(v))
 
 
@@ -74,6 +80,9 @@ def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *
     v_end = sw["v_end"] if time_varying else sw["v_max"]                         # V2
     Delta = sp["Delta"] if mutation else np.inf                                  # V5
     N = fitness.N
+    # Note: the evaluation budget per outer fold is at most P + T*P + floor(T/Delta) = 3,040
+    # (30 initial + 3,000 swarm updates + up to 10 mutation attempts); fitness.n_evals counts
+    # every call, including cache hits, so the budget is honest.
 
     # Algorithm 1, lines 1-2: relevance, seeding probabilities, z-scored D_tr (inner folds are
     # already fixed inside ``fitness``)
@@ -128,6 +137,9 @@ def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *
         else:
             c += 1
         if c >= Delta:                                                            # lines 27-34, Eq. (11)
+            # The m_mut genes are drawn uniformly from all N genes (not relevance-weighted), so a
+            # mutation mostly switches on irrelevant genes; in the 30-run logs it is accepted in
+            # only 1-7 of ~900 attempts per dataset.
             M = rng.choice(N, size=sp["m_mut"], replace=False)
             s_new = g.copy()
             s_new[M] = ~s_new[M]

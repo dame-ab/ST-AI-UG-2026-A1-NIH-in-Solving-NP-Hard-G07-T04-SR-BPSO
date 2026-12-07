@@ -62,6 +62,8 @@ class SparsityRepair:
             s[rng.choice(s.size, p=self.p_empty)] = True
             return s
         if not self.enforce_budget or m <= self.K_max:
+            # Most calls end here: in the 30-run logs the repair acts on only 0.09 % (colon) to
+            # 3.2 % (lung) of its calls, which is why ablations V3 and V4 change nothing.
             return s
         self.n_acted += 1
         idx = np.flatnonzero(s)

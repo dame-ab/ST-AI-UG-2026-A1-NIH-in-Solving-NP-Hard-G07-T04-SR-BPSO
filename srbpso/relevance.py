@@ -63,6 +63,8 @@ def seeding_probabilities(phi: np.ndarray, k0: float) -> np.ndarray:
 
     The probabilities sum to about ``k0``, so an initial particle selects about ``k0`` genes.
     """
+    # Slightly less than k0 when some p_j are clipped at 1. Example: phi = [0.01, 0.0595, 0.109,
+    # 0.505, 1.0], k0 = 2 gives p = [0.012, 0.071, 0.129, 0.600, 1.0 (clipped from 1.188)].
     return np.minimum(1.0, k0 * phi / phi.sum())
 
 
