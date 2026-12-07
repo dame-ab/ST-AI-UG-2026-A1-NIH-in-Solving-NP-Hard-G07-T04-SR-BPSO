@@ -4,7 +4,18 @@ __pycache__/
 *.egg-info/
 .venv/
 venv/
+env/
 .ipynb_checkpoints/
+
+# Test / tooling caches
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Partial files written before an atomic rename (common/data.py, experiments/run.py)
+*.part
+*.tmp
 
 # Raw benchmark files are downloaded by the loader, not committed
 data/raw/*
