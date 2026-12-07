@@ -46,7 +46,7 @@ Team members running their share of the 30 runs: follow [TEAM_RUNS.md](TEAM_RUNS
 All commands run from the repository root.
 
 ```bash
-# 1. download the five benchmarks and regenerate paper Table 4
+# 1. Download the five benchmark datasets and regenerate Table 4 of the paper
 python -m experiments.profile_datasets
 
 # 2. sanity tests (test_srbpso reproduces the numerical walkthrough, paper Table 2)
