@@ -40,12 +40,14 @@ def lambda_grid(Xz: np.ndarray, y: np.ndarray, n_classes: int, n_lambdas: int, r
 
 
 def _make_model(C: float, n_classes: int, seed: int, max_iter: int, tol: float):
+    """Unfitted L1 logistic regression (liblinear); wrapped one-vs-rest for more than two classes."""
     base = LogisticRegression(l1_ratio=1.0, solver="liblinear", C=C, max_iter=max_iter, tol=tol,
                               random_state=seed)
     return base if n_classes == 2 else OneVsRestClassifier(base)
 
 
 def _support(model, n_classes: int) -> np.ndarray:
+    """Boolean length-N mask of genes with a non-zero weight in any class."""
     if n_classes == 2:
         coef = model.coef_
     else:
@@ -78,6 +80,21 @@ def _knn_acc_on_support(X_tr, y_tr, X_te, y_te, support, n_classes, k):
 
 
 def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: int, cfg: dict) -> dict:
+    """Run B1 on one outer fold.
+
+    Args:
+        X_tr, y_tr: outer-training part (raw values; z-scored here with its own statistics).
+        X_te, y_te: outer test fold, used only for the final test accuracies.
+        inner_folds: the same inner folds the wrapper methods use, relative to ``X_tr``.
+        n_classes: number of classes C.
+        seed: solver seed (100 q + f).
+        cfg: experiment configuration (``lasso`` and ``fitness`` sections).
+
+    Returns:
+        A fold record with the Lasso-CV operating point (accuracies, size, selected genes), the
+        whole regularisation path for the later Lasso-matched analysis, and the number of solver
+        convergence warnings.
+    """
     lcfg = cfg["lasso"]
     k = cfg["fitness"]["knn_k"]
     mu, sd = zscore_stats(X_tr)
