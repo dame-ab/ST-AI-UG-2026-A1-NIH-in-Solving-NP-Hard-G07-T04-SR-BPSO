@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import numpy as np
 
+from common.config import load_config
 from common.cv import inner_splits, outer_splits
 from common.data import load_dataset
 from common.fitness import WrapperFitness
-from common.config import load_config
 from srbpso.engine import flip, inertia, sr_bpso, transfer, velocity_bound, velocity_update
 from srbpso.relevance import anova_f, relevance, seeding_probabilities
 from srbpso.repair import SparsityRepair

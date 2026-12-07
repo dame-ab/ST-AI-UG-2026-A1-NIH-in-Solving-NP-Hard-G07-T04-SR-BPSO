@@ -96,7 +96,7 @@ baselines/     B1 Lasso, B2 Random Search, B3 BPSO, B4 BGWO, B5 F-500+BPSO
 experiments/   method registry, 30-run runner, dataset profiling
 analysis/      Wilcoxon signed-rank + Holm statistics, LaTeX/CSV tables, SVG figures
 configs/       default.json - the fixed settings of paper Table 3
-tests/         sanity tests of the shared infrastructure
+tests/         infrastructure, SR-BPSO walkthrough (Table 2) and offline operator tests
 data/raw/      downloaded scikit-feature .mat files (not committed; fetched automatically)
 results/       logs/ (one JSON per dataset x method x run), tables/, figures/
 ```
@@ -111,17 +111,18 @@ pip install -r requirements.txt
 
 ## Reproducing the experiments
 
-Team members running their share of the 30 runs: follow [TEAM_RUNS.md](TEAM_RUNS.md).
-
 All commands run from the repository root.
 
 ```bash
 # 1. Download the five benchmark datasets and regenerate Table 4 of the paper
 python -m experiments.profile_datasets
 
-# 2. sanity tests (test_srbpso reproduces the numerical walkthrough, paper Table 2)
+# 2. sanity tests (test_srbpso reproduces the numerical walkthrough, paper Table 2).
+#    test_core and test_srbpso load the datasets (downloaded on first use, so they need network);
+#    test_operators uses synthetic data only and runs offline.
 python -m tests.test_core
 python -m tests.test_srbpso
+python -m tests.test_operators
 
 # 3. 30 independent runs (resumable: finished runs are skipped)
 python -m experiments.run --methods main --datasets all --runs 1-30 --jobs 8

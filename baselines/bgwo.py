@@ -37,9 +37,9 @@ def bgwo(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict) -> O
         nonlocal leaders
         for k, (lf, _, lx) in enumerate(leaders):
             if f < lf:
-                if any(np.array_equal(x, l[2]) for l in leaders):
+                if any(np.array_equal(x, leader[2]) for leader in leaders):
                     return
-                leaders = leaders[:k] + [(f, e, x.copy())] + leaders[k:2]
+                leaders = leaders[:k] + [(f, e, x.copy())] + leaders[k:2]   # keep exactly 3
                 return
 
     curve = [leaders[0][0]]
@@ -47,7 +47,7 @@ def bgwo(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict) -> O
     mean_size = [float(X.sum(1).mean())]
     for t in range(T):
         a = 2.0 - 2.0 * t / T
-        lead = [l[2].astype(float) for l in leaders]
+        lead = [leader[2].astype(float) for leader in leaders]
         Xf = X.astype(float)
         acc = np.zeros((P, N))
         for xl in lead:
