@@ -30,7 +30,8 @@ def anova_f(X: np.ndarray, y: np.ndarray, n_classes: int) -> np.ndarray:
         within += ((Xc - mc) ** 2).sum(axis=0)
     between /= max(C - 1, 1)
     within /= max(n - C, 1)
-    # treat round-off as exact zero, relative to the gene's total sum of squares
+    # Treat round-off as exact zero, relative to the gene's total sum of squares; otherwise a
+    # gene whose classes are perfectly separated could get a huge but finite F instead of +inf.
     scale = ((X - mean) ** 2).sum(axis=0)
     tiny = 1e-12 * np.maximum(scale, 1e-300)
     within = np.where(within * max(n - C, 1) <= tiny, 0.0, within)
@@ -43,6 +44,10 @@ def anova_f(X: np.ndarray, y: np.ndarray, n_classes: int) -> np.ndarray:
 
 
 def relevance(a: np.ndarray, eps_phi: float) -> np.ndarray:
+    """Min-max scale ANOVA scores to relevance weights phi in [eps_phi, 1] (Eq. 5).
+
+    ``eps_phi > 0`` keeps every gene selectable, even the least relevant one.
+    """
     phi = np.ones_like(a, dtype=float)
     finite = np.isfinite(a)
     if finite.any():
@@ -54,6 +59,10 @@ def relevance(a: np.ndarray, eps_phi: float) -> np.ndarray:
 
 
 def seeding_probabilities(phi: np.ndarray, k0: float) -> np.ndarray:
+    """Per-gene inclusion probabilities of the initial swarm (Eq. 6).
+
+    The probabilities sum to about ``k0``, so an initial particle selects about ``k0`` genes.
+    """
     return np.minimum(1.0, k0 * phi / phi.sum())
 
 
