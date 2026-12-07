@@ -52,14 +52,17 @@ class FoldContext:
 
 @lru_cache(maxsize=None)
 def _dataset(name: str):
+    """Load a dataset once per worker process and reuse it for every task of that worker."""
     return load_dataset(name)
 
 
 def _round(seq, nd=6):
+    """Round a curve to ``nd`` decimals to keep the JSON logs small."""
     return [round(float(v), nd) for v in seq]
 
 
 def _git_commit() -> str | None:
+    """Current commit hash, logged for reproducibility; None outside a git checkout."""
     try:
         return subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True,
                               text=True, timeout=10).stdout.strip() or None
@@ -68,6 +71,7 @@ def _git_commit() -> str | None:
 
 
 def _environment() -> dict:
+    """Software and hardware details stored in every run log."""
     import scipy
     import sklearn
     return {
@@ -84,6 +88,13 @@ def _environment() -> dict:
 
 
 def run_fold(method_name: str, ds, tr, te, q: int, f: int, cfg: dict) -> dict:
+    """Run one method on outer fold ``f`` of run ``q`` and return its fold record.
+
+    Selectors (Lasso) receive the raw fold data. Metaheuristics receive the shared wrapper
+    fitness and a context with the outer-training part only; their mask is then scored once on
+    the outer test fold with 3-NN. For metaheuristics ``time_s`` covers the search only, not
+    the final test; for selectors it covers the whole selector call.
+    """
     method = get(method_name)
     fn = method.resolve()
     X_tr, y_tr, X_te, y_te = ds.X[tr], ds.y[tr], ds.X[te], ds.y[te]
@@ -127,6 +138,7 @@ def run_fold(method_name: str, ds, tr, te, q: int, f: int, cfg: dict) -> dict:
 
 
 def run_task(dataset: str, method_name: str, q: int, cfg: dict, out_path: str) -> str:
+    """Run every outer fold of run ``q``, write the JSON log atomically and return a summary line."""
     ds = _dataset(dataset)
     folds = outer_splits(ds.y, q, cfg["cv"]["K_out_max"])
     records = [run_fold(method_name, ds, tr, te, q, f, cfg) for f, (tr, te) in enumerate(folds, start=1)]
@@ -159,15 +171,18 @@ def run_task(dataset: str, method_name: str, q: int, cfg: dict, out_path: str) -
            f"|s|={log['summary']['n_selected']:.1f}  t={log['summary']['time_s']:.1f}s"
 
 
+# Scheduling order of the methods (cheap and essential first); see the comment in main().
 PRIORITY = ["srbpso", "random_search", "f500_bpso", "lasso",
             "srbpso_V1", "srbpso_V2", "srbpso_V3", "srbpso_V4", "srbpso_V5", "bgwo", "bpso"]
 
 
 def log_path(dataset: str, method: str, q: int, log_dir: Path = LOG_DIR) -> Path:
+    """Path of the log of one task: ``<log_dir>/<dataset>/<method>/run_<q>.json``."""
     return Path(log_dir) / dataset / method / f"run_{q:02d}.json"
 
 
 def _parse_runs(spec: str) -> list[int]:
+    """Parse a run list such as ``"1-30"`` or ``"1,2,5-7"`` into run numbers."""
     runs: list[int] = []
     for part in spec.split(","):
         if "-" in part:
@@ -179,6 +194,7 @@ def _parse_runs(spec: str) -> list[int]:
 
 
 def main(argv=None) -> int:
+    """Command-line entry point; returns 1 if any task failed, else 0."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--methods", nargs="+", default=["all"], help="method names or 'all' / 'main' / 'ablation'")
     ap.add_argument("--datasets", nargs="+", default=["all"])

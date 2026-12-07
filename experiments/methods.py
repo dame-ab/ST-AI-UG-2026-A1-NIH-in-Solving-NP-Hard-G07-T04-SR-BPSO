@@ -25,6 +25,7 @@ class Method:
     group: str = "main"        # "main" | "ablation"
 
     def resolve(self):
+        """Import and return the function named by ``target``."""
         module, func = self.target.split(":")
         return getattr(importlib.import_module(module), func)
 
@@ -33,6 +34,7 @@ METHODS: dict[str, Method] = {}
 
 
 def register(method: Method) -> None:
+    """Add a method to the registry (a later registration with the same name replaces it)."""
     METHODS[method.name] = method
 
 
@@ -56,6 +58,7 @@ for _vid, _kw, _lab in [
 
 
 def get(name: str) -> Method:
+    """Look up a registered method by name; raises KeyError listing the valid names."""
     try:
         return METHODS[name]
     except KeyError:

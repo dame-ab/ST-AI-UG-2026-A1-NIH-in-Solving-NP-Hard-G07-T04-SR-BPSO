@@ -17,6 +17,7 @@ from common.data import DATASETS, download, load_dataset, profile
 
 
 def main() -> None:
+    """Profile every dataset and write the CSV and LaTeX versions of Table 4."""
     cfg = load_config()
     rows = []
     for name in DATASETS:
