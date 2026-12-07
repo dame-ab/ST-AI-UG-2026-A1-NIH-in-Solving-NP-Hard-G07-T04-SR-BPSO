@@ -9,11 +9,14 @@ test on the 30 paired runs, Holm-corrected per dataset.
 
 1. **SR-BPSO is the strongest optimiser of the training objective F (Eq. 3) on all five datasets.**
    It reaches the lowest mean F everywhere (optimality gap 0.00 pp on colon, ALLAML and Prostate_GE;
-   0.01 pp on lung; 0.37 pp on GLIOMA, where another method reaches a lower F in some runs). Every
+   0.01 pp on lung; 0.02 pp on GLIOMA, where another method reaches a lower F in some runs). Every
    paired fitness difference against Random Search, BPSO, BGWO and F-500+BPSO is significant on
    every dataset (Holm-corrected p ≤ 2.0e-7, except Random Search and F-500+BPSO on ALLAML: 3.5e-6). It also does this with the smallest
    subsets of any metaheuristic: 14–29 genes, against 194–227 for F-500+BPSO and 1,585–3,466 for BPSO.
-   The convergence curves (`figures/convergence.svg`) show it is also the fastest to reduce F.
+   The convergence curves (`figures/convergence.svg`) show that it passes the final F of Random
+   Search and BPSO within 7 iterations on every dataset. It passes BGWO's final F within 6
+   iterations (70 on lung), and F-500+BPSO's within 3 to 15 iterations (48 on GLIOMA, 83 on lung).
+   F-500+BPSO starts lower on every dataset except colon.
 
 2. **Lower F does not translate into higher outer-fold test accuracy.** SR-BPSO ranks 6th or 7th
    of 9 rows on test accuracy on every dataset:
