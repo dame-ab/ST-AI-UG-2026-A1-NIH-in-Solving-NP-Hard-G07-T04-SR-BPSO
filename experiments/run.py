@@ -159,6 +159,10 @@ def run_task(dataset: str, method_name: str, q: int, cfg: dict, out_path: str) -
            f"|s|={log['summary']['n_selected']:.1f}  t={log['summary']['time_s']:.1f}s"
 
 
+PRIORITY = ["srbpso", "random_search", "f500_bpso", "lasso",
+            "srbpso_V1", "srbpso_V2", "srbpso_V3", "srbpso_V4", "srbpso_V5", "bgwo", "bpso"]
+
+
 def log_path(dataset: str, method: str, q: int, log_dir: Path = LOG_DIR) -> Path:
     return Path(log_dir) / dataset / method / f"run_{q:02d}.json"
 
@@ -205,6 +209,10 @@ def main(argv=None) -> int:
                 if p.exists() and not args.overwrite:
                     continue
                 tasks.append((d, m, q, cfg, str(p)))
+    # Essentials first on every dataset, slowest baselines last, so a campaign stopped early
+    # still has complete method x dataset blocks. Order does not affect any result (fixed seeds).
+    prio = {m: i for i, m in enumerate(PRIORITY)}
+    tasks.sort(key=lambda t: (prio.get(t[1], len(PRIORITY)), datasets.index(t[0]), t[2]))
     print(f"{len(tasks)} task(s) to run on {args.jobs} worker(s)", flush=True)
     if not tasks:
         return 0
