@@ -33,7 +33,7 @@ results/       logs/ (one JSON per dataset x method x run), tables/, figures/
 
 ## Setup
 
-Python 3.14 with NumPy, SciPy, scikit-learn and matplotlib:
+Python 3.14 is required, along with NumPy, SciPy, scikit-learn, and matplotlib:
 
 ```bash
 pip install -r requirements.txt
