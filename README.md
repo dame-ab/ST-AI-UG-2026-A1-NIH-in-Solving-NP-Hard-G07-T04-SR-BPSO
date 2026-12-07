@@ -75,6 +75,18 @@ Wilcoxon signed-rank tests on the 30 paired runs, Holm-corrected per dataset. Fu
 Figures (SVG with PNG copies) are in [`results/figures/`](results/figures/): convergence,
 subset-size trajectories, ablation convergence, and accuracy and subset-size boxplots.
 
+## Team and contributions
+
+Group G07, Topic 04: School of Information Technology and Engineering (SITE), Addis Ababa University.
+
+| Member | Review (Sec. 2) | Implementation | Experiments | Analysis & writing | Paper & presentation |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Dame Abera | ✓ | ✓ (lead) | ✓ colon, GLIOMA, Prostate_GE | | |
+| Abiy Hailu | ✓ | | ✓ lung | | ✓ LaTeX |
+| Kaku Amsalu | ✓ | | ✓ ALLAML | ✓ table verification | |
+| Shmuye Ayalneh | ✓ | ✓ code review (Sec. 3 vs. code), README | | ✓ results analysis | |
+| Yamlak Negash | ✓ | | | ✓ Sec. 4.2–5 draft | ✓ proofreading, slides |
+
 ## Repository layout
 
 ```
