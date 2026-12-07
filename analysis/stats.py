@@ -1,0 +1,256 @@
+"""Statistics and tables (paper Section 4.1, "Evaluation metrics and statistical protocol").
+
+For every method and dataset the 30 per-run values (fold means) of test accuracy, subset size,
+training fitness F and wall-clock time are summarised by mean, standard deviation and best value.
+The reference method (SR-BPSO by default) is compared with every other method by a two-sided
+Wilcoxon signed-rank test on the paired per-run values at alpha = 0.05; Holm's correction is
+applied across the comparisons on each dataset (separately for the accuracy tests and the
+fitness tests).
+
+Optimality gap (metaheuristics only): for run q, F*_q is the lowest run-mean fitness reached by
+any compared metaheuristic; gap = mean_q (F_q - F*_q) / F*_q * 100 %.
+
+    python -m analysis.stats --ref srbpso
+
+Outputs in results/tables/: per_run.csv, comparison.csv, comparison.tex, ablation.csv, ablation.tex
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import math
+
+import numpy as np
+from scipy.stats import wilcoxon
+
+from analysis.logs import load_logs, per_run_values
+from common.config import LOG_DIR, TABLE_DIR
+from common.data import DATASETS
+from experiments.methods import METHODS
+
+ALPHA = 0.05
+
+
+# ---- tests ------------------------------------------------------------------------------------
+def holm(pvals: list[float]) -> list[float]:
+    """Holm step-down adjusted p-values (NaN entries are left out and stay NaN)."""
+    p = np.asarray(pvals, dtype=float)
+    out = np.full_like(p, np.nan)
+    idx = np.flatnonzero(~np.isnan(p))
+    if idx.size == 0:
+        return out.tolist()
+    order = idx[np.argsort(p[idx], kind="stable")]
+    m = len(order)
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, min(1.0, (m - rank) * p[i]))
+        out[i] = running
+    return out.tolist()
+
+
+def paired_wilcoxon(a: dict[int, float], b: dict[int, float]) -> tuple[float, int, float]:
+    """Two-sided Wilcoxon signed-rank test on runs present in both. Returns (p, n_pairs, median diff a-b)."""
+    qs = sorted(set(a) & set(b))
+    x = np.array([a[q] for q in qs], dtype=float)
+    y = np.array([b[q] for q in qs], dtype=float)
+    ok = ~(np.isnan(x) | np.isnan(y))
+    x, y = x[ok], y[ok]
+    if x.size == 0:
+        return math.nan, 0, math.nan
+    d = x - y
+    if np.allclose(d, 0.0):
+        return 1.0, int(x.size), 0.0
+    return float(wilcoxon(x, y, zero_method="wilcox", alternative="two-sided").pvalue), int(x.size), float(np.median(d))
+
+
+def _stats(vals: list[float], best: str) -> tuple[float, float, float]:
+    v = np.array([x for x in vals if not np.isnan(x)], dtype=float)
+    if v.size == 0:
+        return math.nan, math.nan, math.nan
+    return float(v.mean()), float(v.std(ddof=1)) if v.size > 1 else 0.0, float(v.max() if best == "max" else v.min())
+
+
+def _group(name: str) -> str:
+    return METHODS[name].group if name in METHODS else "main"
+
+
+# ---- tables -----------------------------------------------------------------------------------
+def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
+    main = {m: v for m, v in rows.items() if _group(m) == "main"}
+    meta = [m for m, v in main.items() if next(iter(v.values()))["kind"] == "metaheuristic"]
+    # optimality gap reference: best run-mean F over the compared metaheuristics, per run
+    f_star = {}
+    for m in meta:
+        for q, r in main[m].items():
+            f_star[q] = min(f_star.get(q, math.inf), r["fitness"])
+
+    out = []
+    for m, v in main.items():
+        acc = {q: r["acc"] for q, r in v.items()}
+        fit = {q: r["fitness"] for q, r in v.items()}
+        row = {"dataset": dataset, "method": m, "label": next(iter(v.values()))["label"], "runs": len(v)}
+        row["acc_mean"], row["acc_std"], row["acc_best"] = _stats(list(acc.values()), "max")
+        row["size_mean"], row["size_std"], _ = _stats([r["size"] for r in v.values()], "min")
+        row["F_mean"], row["F_std"], row["F_best"] = _stats(list(fit.values()), "min")
+        row["time_mean"], _, _ = _stats([r["time"] for r in v.values()], "min")
+        row["gap_pct"] = (float(np.mean([(fit[q] - f_star[q]) / f_star[q] * 100 for q in fit if q in f_star]))
+                          if m in meta and f_star else math.nan)
+        if m != ref and ref in main:
+            row["p_acc"], row["n_pairs"], row["dmed_acc"] = paired_wilcoxon({q: r["acc"] for q, r in main[ref].items()}, acc)
+            if m in meta:
+                row["p_F"], _, row["dmed_F"] = paired_wilcoxon({q: r["fitness"] for q, r in main[ref].items()}, fit)
+        out.append(row)
+    for key in ("p_acc", "p_F"):
+        adj = holm([r.get(key, math.nan) for r in out])
+        for r, a in zip(out, adj):
+            r[key + "_holm"] = a
+    order = {m: i for i, m in enumerate(list(METHODS) + ["lasso_cv", "lasso_cv_knn", "lasso_matched", "lasso_matched_knn"])}
+    out.sort(key=lambda r: (r["method"] == ref, order.get(r["method"], 99)))
+    return out
+
+
+def ablation_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
+    if ref not in rows:
+        return []
+    variants = [m for m in rows if _group(m) == "ablation"]
+    if not variants:
+        return []
+    full = rows[ref]
+    fF = {q: r["fitness"] for q, r in full.items()}
+    fmean = float(np.nanmean(list(fF.values())))
+    out = []
+    for m in [ref] + sorted(variants):
+        v = rows[m]
+        F = {q: r["fitness"] for q, r in v.items()}
+        row = {"dataset": dataset, "method": m, "label": next(iter(v.values()))["label"], "runs": len(v)}
+        row["F_mean"], row["F_std"], row["F_best"] = _stats(list(F.values()), "min")
+        row["acc_mean"], row["acc_std"], _ = _stats([r["acc"] for r in v.values()], "max")
+        row["size_mean"], _, _ = _stats([r["size"] for r in v.values()], "min")
+        row["time_mean"], _, _ = _stats([r["time"] for r in v.values()], "min")
+        row["dF_pct"] = (row["F_mean"] - fmean) / fmean * 100 if m != ref else 0.0
+        if m != ref:
+            row["p_F"], row["n_pairs"], row["dmed_F"] = paired_wilcoxon(fF, F)
+            row["p_acc"], _, _ = paired_wilcoxon({q: r["acc"] for q, r in full.items()}, {q: r["acc"] for q, r in v.items()})
+        out.append(row)
+    for key in ("p_F", "p_acc"):
+        adj = holm([r.get(key, math.nan) for r in out])
+        for r, a in zip(out, adj):
+            r[key + "_holm"] = a
+    return out
+
+
+# ---- output -----------------------------------------------------------------------------------
+def _fmt_p(p: float) -> str:
+    if p is None or (isinstance(p, float) and math.isnan(p)):
+        return "--"
+    return "$<0.001$" if p < 1e-3 else f"{p:.3f}"
+
+
+def _f(x, nd=4, pct=False):
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "--"
+    return f"{x:.2f}\\%" if pct else f"{x:.{nd}f}"
+
+
+def _tex_escape(s: str) -> str:
+    return s.replace("_", r"\_").replace("%", r"\%")
+
+
+def write_csv(path, rows: list[dict]) -> None:
+    if not rows:
+        return
+    keys: list[str] = []
+    for r in rows:
+        keys += [k for k in r if k not in keys]
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=keys)
+        w.writeheader()
+        w.writerows(rows)
+
+
+def comparison_tex(all_rows: list[dict], ref: str) -> str:
+    lines = [r"\begin{tabular}{llcccccc}", r"\toprule",
+             r"Dataset & Method & Acc. mean $\pm$ std & Best acc. & $\lVert\mathbf{s}\rVert_0$ & "
+             r"$F$ mean $\pm$ std & Gap (\%) & $p$ (Holm) \\", r"\midrule"]
+    datasets = list(dict.fromkeys(r["dataset"] for r in all_rows))
+    for d in datasets:
+        rs = [r for r in all_rows if r["dataset"] == d]
+        best_acc = max(r["acc_mean"] for r in rs)
+        for i, r in enumerate(rs):
+            acc = f"{r['acc_mean']:.4f} $\\pm$ {r['acc_std']:.4f}"
+            if math.isclose(r["acc_mean"], best_acc):
+                acc = r"\textbf{" + acc + "}"
+            F = "--" if math.isnan(r["F_mean"]) else f"{r['F_mean']:.4f} $\\pm$ {r['F_std']:.4f}"
+            p = "ref." if r["method"] == ref else _fmt_p(r.get("p_acc_holm", math.nan))
+            name = _tex_escape(r["label"])
+            if r["method"] == ref:
+                name = r"\textbf{" + name + " (ours)}"
+            lines.append(f"{_tex_escape(d) if i == 0 else ''} & {name} & {acc} & {r['acc_best']:.4f} & "
+                         f"{r['size_mean']:.1f} & {F} & {_f(r['gap_pct'], pct=True).replace(chr(92) + '%', '')} & {p} \\\\")
+        lines.append(r"\midrule" if d != datasets[-1] else r"\bottomrule")
+    lines.append(r"\end{tabular}")
+    return "\n".join(lines) + "\n"
+
+
+def ablation_tex(all_rows: list[dict], ref: str) -> str:
+    lines = [r"\begin{tabular}{llccccc}", r"\toprule",
+             r"Dataset & Variant & $F$ mean $\pm$ std & $\Delta F$ (\%) & Acc. mean & "
+             r"$\lVert\mathbf{s}\rVert_0$ & $p_F$ (Holm) \\", r"\midrule"]
+    datasets = list(dict.fromkeys(r["dataset"] for r in all_rows))
+    for d in datasets:
+        rs = [r for r in all_rows if r["dataset"] == d]
+        for i, r in enumerate(rs):
+            name = _tex_escape(r["label"])
+            dF = "ref." if r["method"] == ref else f"{r['dF_pct']:+.2f}"
+            p = "ref." if r["method"] == ref else _fmt_p(r.get("p_F_holm", math.nan))
+            lines.append(f"{_tex_escape(d) if i == 0 else ''} & {name} & {r['F_mean']:.4f} $\\pm$ {r['F_std']:.4f} & "
+                         f"{dF} & {r['acc_mean']:.4f} & {r['size_mean']:.1f} & {p} \\\\")
+        lines.append(r"\midrule" if d != datasets[-1] else r"\bottomrule")
+    lines.append(r"\end{tabular}")
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ref", default="srbpso", help="reference method for the paired tests")
+    ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
+    ap.add_argument("--log-dir", default=str(LOG_DIR))
+    ap.add_argument("--out-dir", default=str(TABLE_DIR))
+    args = ap.parse_args(argv)
+
+    logs = load_logs(args.log_dir)
+    per_run, comp, abl = [], [], []
+    for d in args.datasets:
+        rows = per_run_values(logs, d, args.ref)
+        if not rows:
+            continue
+        for m, v in rows.items():
+            for q, r in sorted(v.items()):
+                per_run.append({"dataset": d, "method": m, "run": q, **{k: r[k] for k in ("acc", "size", "fitness", "time")}})
+        comp += comparison_rows(rows, d, args.ref)
+        abl += ablation_rows(rows, d, args.ref)
+
+    from pathlib import Path
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    write_csv(out / "per_run.csv", per_run)
+    write_csv(out / "comparison.csv", comp)
+    if comp:
+        (out / "comparison.tex").write_text(comparison_tex(comp, args.ref), encoding="utf-8")
+    if abl:
+        write_csv(out / "ablation.csv", abl)
+        (out / "ablation.tex").write_text(ablation_tex(abl, args.ref), encoding="utf-8")
+
+    for r in comp:
+        p = r.get("p_acc_holm", math.nan)
+        print(f"{r['dataset']:12s} {r['label']:22s} acc {r['acc_mean']:.4f}+/-{r['acc_std']:.4f}  "
+              f"|s| {r['size_mean']:6.1f}  F {_f(r['F_mean'])}  gap {_f(r['gap_pct'], 2)}  "
+              f"p_holm {_fmt_p(p).replace('$', '')}  (n={r['runs']})")
+    if not any(r["method"] == args.ref for r in comp):
+        print(f"note: reference method {args.ref!r} has no logs yet; p-values and Lasso-matched rows are omitted")
+    print(f"tables written to {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

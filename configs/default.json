@@ -1,0 +1,40 @@
+{
+  "_comment": "Fixed settings of paper Table 3. Identical on every dataset; never tuned per dataset.",
+  "swarm": {
+    "P": 30,
+    "T": 100,
+    "w_max": 0.9,
+    "w_min": 0.4,
+    "c1": 2.0,
+    "c2": 2.0,
+    "v_max": 4.0,
+    "v_end": 1.0
+  },
+  "fitness": {
+    "alpha": 0.99,
+    "knn_k": 3
+  },
+  "srbpso": {
+    "k0": 20,
+    "K_max": 50,
+    "tau": 0.8,
+    "Delta": 10,
+    "m_mut": 5,
+    "eps_phi": 0.01
+  },
+  "cv": {
+    "K_out_max": 5,
+    "K_in_max": 3
+  },
+  "lasso": {
+    "n_lambdas": 50,
+    "lambda_ratio": 1e-3,
+    "max_iter": 2000,
+    "tol": 1e-4
+  },
+  "baselines": {
+    "filter_top": 500
+  },
+  "runs": 30,
+  "datasets": ["colon", "ALLAML", "GLIOMA", "lung", "Prostate_GE"]
+}
