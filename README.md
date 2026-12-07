@@ -14,8 +14,66 @@ AAU SITE · Selected Topics in AI (ST-AI-2026) · Assignment 2 · Group 07 · To
 
 ## Results
 
-All 1,650 runs (5 datasets x 11 methods x 30 runs) are in `results/logs/`. Findings, tables and
-figures: [results/RESULTS_SUMMARY.md](results/RESULTS_SUMMARY.md).
+All 1,650 runs (5 datasets x 11 methods x 30 runs) are in `results/logs/`. Every value below is
+the mean over 30 runs of the per-run mean over 5 outer folds. The p-values come from two-sided
+Wilcoxon signed-rank tests on the 30 paired runs, Holm-corrected per dataset. Full tables:
+[`results/tables/`](results/tables/); detailed findings:
+[results/RESULTS_SUMMARY.md](results/RESULTS_SUMMARY.md).
+
+**Outer-fold test accuracy (number of selected genes in brackets)**
+
+| Method | colon | ALLAML | GLIOMA | lung | Prostate_GE |
+|---|--:|--:|--:|--:|--:|
+| **SR-BPSO (ours)** | 0.793 (19.8) | 0.893 (14.3) | 0.715 (24.0) | 0.934 (29.4) | 0.881 (20.0) |
+| Random Search | 0.732 (24.0) | 0.840 (23.6) | 0.711 (31.9) | 0.912 (40.0) | 0.829 (23.3) |
+| BPSO | 0.747 (959) | 0.846 (3,466) | **0.793** (2,116) | 0.959 (1,585) | 0.828 (2,933) |
+| BGWO | 0.767 (202) | 0.869 (879) | 0.781 (452) | 0.953 (338) | 0.828 (831) |
+| F-500+BPSO | 0.826 (225) | **0.967** (194) | 0.734 (227) | 0.951 (218) | 0.906 (221) |
+| Lasso-CV | 0.806 (42.4) | 0.959 (60.7) | 0.699 (239) | 0.957 (173) | 0.917 (48.3) |
+| Lasso-CV + 3-NN | 0.826 (42.4) | 0.943 (60.7) | 0.777 (239) | **0.961** (173) | 0.905 (48.3) |
+| Lasso-matched | 0.817 (19.1) | 0.942 (13.6) | 0.641 (21.3) | 0.914 (27.1) | **0.923** (18.7) |
+| Lasso-matched + 3-NN | **0.833** (19.1) | 0.940 (13.6) | 0.726 (21.3) | 0.945 (27.1) | 0.905 (18.7) |
+
+**Training fitness F (lower is better) and optimality gap in percentage points**
+
+| Method | colon | ALLAML | GLIOMA | lung | Prostate_GE |
+|---|--:|--:|--:|--:|--:|
+| **SR-BPSO (ours)** | **0.0208** (0.00) | **0.0013** (0.00) | **0.0476** (0.02) | **0.0130** (0.01) | **0.0263** (0.00) |
+| Random Search | 0.1091 (8.83) | 0.0732 (7.19) | 0.1317 (8.43) | 0.0434 (3.06) | 0.0985 (7.23) |
+| BPSO | 0.1688 (14.81) | 0.1123 (11.10) | 0.1743 (12.69) | 0.0328 (1.99) | 0.1286 (10.24) |
+| BGWO | 0.0710 (5.03) | 0.0453 (4.40) | 0.1135 (6.61) | 0.0182 (0.53) | 0.0636 (3.73) |
+| F-500+BPSO | 0.0713 (5.05) | 0.0071 (0.59) | 0.0697 (2.23) | 0.0170 (0.41) | 0.0522 (2.60) |
+
+**Ablation: change in F when one operator is removed (pp; positive = worse)**
+
+| Variant | colon | ALLAML | GLIOMA | lung | Prostate_GE |
+|---|--:|--:|--:|--:|--:|
+| V1 w/o relevance seeding | +1.87* | +1.33* | +1.70* | +0.49* | +2.29* |
+| V2 w/o time-varying transfer | +0.47* | +0.06* | +0.61* | +0.27* | +0.36* |
+| V3 w/o sparsity repair | 0.00 | 0.00 | +0.01 | 0.00 | -0.01 |
+| V4 w/o redundancy phase | 0.00 | 0.00 | +0.02 | +0.01 | -0.01 |
+| V5 w/o stagnation mutation | +0.13 | +0.06 | -0.17 | +0.01 | -0.13* |
+
+\* significant (Holm-corrected p < 0.05).
+
+**Findings**
+
+1. **Optimisation:** SR-BPSO reaches the lowest fitness on all five datasets with 14-29 genes. It
+   is significantly better than every metaheuristic baseline (p <= 3.5e-6), and 1.2-14.6 times
+   faster than the other swarm wrappers.
+2. **Accuracy:** lower fitness does not give higher test accuracy. SR-BPSO ranks 6th-7th of 9 on
+   every dataset. At the same panel size and with the same 3-NN classifier, Lasso's genes are
+   more accurate on 4 of 5 datasets. The cause is overfitting of the small 3-fold inner CV that
+   the wrapper optimises.
+3. **Ablation:** the gain comes from relevance seeding (V1) and, to a lesser degree, the
+   time-varying transfer (V2). The sparsity repair is almost never active: a particle exceeds
+   K_max = 50 in only 0.09-3.2 % of repair calls. Stagnation mutation succeeds in 1-7 of ~900
+   attempts per dataset.
+
+![Convergence](results/figures/convergence.svg)
+
+Figures (SVG with PNG copies) are in [`results/figures/`](results/figures/): convergence,
+subset-size trajectories, ablation convergence, and accuracy and subset-size boxplots.
 
 ## Repository layout
 
