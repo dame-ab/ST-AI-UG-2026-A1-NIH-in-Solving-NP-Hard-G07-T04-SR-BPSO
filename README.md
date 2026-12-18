@@ -111,6 +111,8 @@ pip install -r requirements.txt
 
 ## Reproducing the experiments
 
+Team members running their share of campaign v2: follow [TEAM_RUNS.md](TEAM_RUNS.md).
+
 All commands run from the repository root.
 
 ```bash
