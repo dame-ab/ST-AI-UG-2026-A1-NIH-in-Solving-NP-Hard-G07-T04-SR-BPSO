@@ -1,5 +1,7 @@
 {
-  "_comment": "Fixed settings of paper Table 3. Identical on every dataset; never tuned per dataset.",
+  "_comment": "Campaign v2 (Phase 2 revision, results/logs_v2). As v1, plus: balanced-error fitness (D4), ReliefF prior (D5), relevance-biased flips (D6) and greedy mRMR repair (D7); see REVISION_PLAN.md. Identical on every dataset; never tuned per dataset.",
+  "campaign": "v2",
+  "log_subdir": "logs_v2",
   "swarm": {
     "P": 30,
     "T": 100,
@@ -12,7 +14,8 @@
   },
   "fitness": {
     "alpha": 0.99,
-    "knn_k": 3
+    "knn_k": 3,
+    "balanced_error": true
   },
   "srbpso": {
     "k0": 20,
@@ -20,7 +23,13 @@
     "tau": 0.8,
     "Delta": 10,
     "m_mut": 5,
-    "eps_phi": 0.01
+    "eps_phi": 0.01,
+    "prior": "relieff",
+    "relieff_k": 10,
+    "flip_bias": 0.5,
+    "repair": "mrmr",
+    "repair_guard": 4,
+    "ga_frac": 0.2
   },
   "cv": {
     "K_out_max": 5,
@@ -28,13 +37,21 @@
   },
   "lasso": {
     "n_lambdas": 50,
-    "lambda_ratio": 1e-3,
+    "lambda_ratio": 0.001,
     "max_iter": 2000,
-    "tol": 1e-4
+    "tol": 0.0001
   },
   "baselines": {
     "filter_top": 500
   },
   "runs": 30,
-  "datasets": ["colon", "ALLAML", "GLIOMA", "lung", "Prostate_GE"]
+  "datasets": [
+    "colon",
+    "ALLAML",
+    "GLIOMA",
+    "lung",
+    "Prostate_GE",
+    "GLI_85",
+    "CLL_SUB_111"
+  ]
 }

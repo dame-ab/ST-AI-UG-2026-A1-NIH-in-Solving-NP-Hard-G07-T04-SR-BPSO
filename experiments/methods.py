@@ -53,6 +53,10 @@ for _vid, _kw, _lab in [
     ("V3", {"repair": False}, "V3: w/o sparsity repair"),
     ("V4", {"redundancy": False}, "V4: w/o redundancy phase"),
     ("V5", {"mutation": False}, "V5: w/o stagnation mutation"),
+    # Phase 2 (campaign v2): flip-bias ablation and the two optional nature-inspired hybrids
+    ("V6", {"biased_flip": False}, "V6: w/o relevance-biased flips"),
+    ("H1", {"hybrid": "ga"}, "H1: + GA uniform crossover"),
+    ("H2", {"hybrid": "ssa"}, "H2: + SSA leader chain"),
 ]:
     register(Method(f"srbpso_{_vid}", "metaheuristic", "srbpso.engine:sr_bpso", _lab, kwargs=_kw, group="ablation"))
 

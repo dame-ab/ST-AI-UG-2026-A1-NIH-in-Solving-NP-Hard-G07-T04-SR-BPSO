@@ -25,6 +25,7 @@ from sklearn.exceptions import ConvergenceWarning
 from sklearn.linear_model import LogisticRegression
 from sklearn.multiclass import OneVsRestClassifier
 
+from analysis.metrics import balanced_accuracy
 from common.knn import knn_predict, zscore_stats
 
 
@@ -69,14 +70,12 @@ def fit_path(Xz: np.ndarray, y: np.ndarray, lambdas: np.ndarray, n_classes: int,
     return models, np.array(supports), n_warn
 
 
-def _knn_acc_on_support(X_tr, y_tr, X_te, y_te, support, n_classes, k):
-    """3-NN test accuracy on the selected genes; an empty support predicts the training majority."""
+def _knn_pred_on_support(X_tr, y_tr, X_te, support, n_classes, k):
+    """3-NN test predictions on the selected genes; an empty support predicts the training majority."""
     idx = np.flatnonzero(support)
     if idx.size == 0:
-        pred = np.full(len(y_te), np.bincount(y_tr, minlength=n_classes).argmax())
-    else:
-        pred = knn_predict(X_tr[:, idx], y_tr, X_te[:, idx], n_classes, k)
-    return float(np.mean(pred == y_te))
+        return np.full(X_te.shape[0], np.bincount(y_tr, minlength=n_classes).argmax())
+    return knn_predict(X_tr[:, idx], y_tr, X_te[:, idx], n_classes, k)
 
 
 def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: int, cfg: dict) -> dict:
@@ -118,12 +117,18 @@ def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: in
     models, supports, w = fit_path(Xz_tr, y_tr, lambdas, n_classes, seed, lcfg["max_iter"], lcfg["tol"])
     n_warn += w
     sizes = supports.sum(axis=1)
-    acc_lasso = np.array([np.mean(m.predict(Xz_te) == y_te) for m in models])
-    acc_knn = np.array([_knn_acc_on_support(X_tr, y_tr, X_te, y_te, s, n_classes, k) for s in supports])
+    pred_lasso = [m.predict(Xz_te) for m in models]
+    pred_knn = [_knn_pred_on_support(X_tr, y_tr, X_te, s, n_classes, k) for s in supports]
+    acc_lasso = np.array([np.mean(p == y_te) for p in pred_lasso])
+    acc_knn = np.array([np.mean(p == y_te) for p in pred_knn])
+    bacc_lasso = np.array([balanced_accuracy(y_te, p, n_classes) for p in pred_lasso])
+    bacc_knn = np.array([balanced_accuracy(y_te, p, n_classes) for p in pred_knn])
 
     return {
         "test_acc": float(acc_lasso[best]),          # Lasso-CV, Lasso's own classifier
         "test_acc_knn": float(acc_knn[best]),        # Lasso-CV genes, 3-NN classifier
+        "test_bacc": float(bacc_lasso[best]),
+        "test_bacc_knn": float(bacc_knn[best]),
         "n_selected": int(sizes[best]),
         "selected": np.flatnonzero(supports[best]).tolist(),
         "cv_index": best,
@@ -133,6 +138,8 @@ def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: in
             "inner_cv_acc": cv_acc.tolist(),
             "test_acc": acc_lasso.tolist(),
             "test_acc_knn": acc_knn.tolist(),
+            "test_bacc": bacc_lasso.tolist(),
+            "test_bacc_knn": bacc_knn.tolist(),
         },
         "convergence_warnings": int(n_warn),
     }

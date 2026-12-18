@@ -35,6 +35,7 @@ from common.config import LOG_DIR, ROOT, load_config
 from common.cv import inner_splits, optimizer_seed, outer_splits
 from common.data import DATASETS, load_dataset
 from common.fitness import WrapperFitness
+from analysis.metrics import balanced_accuracy
 from common.knn import knn_predict
 from experiments.methods import METHODS, get
 
@@ -110,7 +111,8 @@ def run_fold(method_name: str, ds, tr, te, q: int, f: int, cfg: dict) -> dict:
         rec.update(out)
         return rec
 
-    fit = WrapperFitness(X_tr, y_tr, inner, ds.C, alpha=cfg["fitness"]["alpha"], k=cfg["fitness"]["knn_k"])
+    fit = WrapperFitness(X_tr, y_tr, inner, ds.C, alpha=cfg["fitness"]["alpha"], k=cfg["fitness"]["knn_k"],
+                         balanced=cfg["fitness"].get("balanced_error", False))
     ctx = FoldContext(X_tr=X_tr, y_tr=y_tr, n_classes=ds.C, q=q, f=f, seed=seed)
     rng = np.random.default_rng(seed)
     t0 = time.perf_counter()
@@ -124,6 +126,9 @@ def run_fold(method_name: str, ds, tr, te, q: int, f: int, cfg: dict) -> dict:
         pred = np.full(len(y_te), np.bincount(y_tr, minlength=ds.C).argmax())
     rec.update({
         "test_acc": float(np.mean(pred == y_te)),
+        "test_bacc": balanced_accuracy(y_te, pred, ds.C),
+        "y_test": y_te.tolist(),
+        "y_pred": pred.tolist(),
         "n_selected": int(idx.size),
         "selected": idx.tolist(),
         "fitness": float(res.fitness),
@@ -155,8 +160,10 @@ def run_task(dataset: str, method_name: str, q: int, cfg: dict, out_path: str) -
         "kind": get(method_name).kind,
         "kwargs": get(method_name).kwargs,
         "run": q,
+        "n_genes": ds.N,
         "K_out": len(folds),
-        "summary": {k: mean(k) for k in ("test_acc", "test_acc_knn", "n_selected", "fitness", "time_s")},
+        "summary": {k: mean(k) for k in ("test_acc", "test_bacc", "test_acc_knn", "test_bacc_knn",
+                                         "n_selected", "fitness", "time_s")},
         "folds": records,
         "config": cfg,
         "environment": _environment(),
@@ -173,7 +180,8 @@ def run_task(dataset: str, method_name: str, q: int, cfg: dict, out_path: str) -
 
 # Scheduling order of the methods (cheap and essential first); see the comment in main().
 PRIORITY = ["srbpso", "random_search", "f500_bpso", "lasso",
-            "srbpso_V1", "srbpso_V2", "srbpso_V3", "srbpso_V4", "srbpso_V5", "bgwo", "bpso"]
+            "srbpso_V1", "srbpso_V2", "srbpso_V3", "srbpso_V4", "srbpso_V5", "srbpso_V6",
+            "srbpso_H1", "srbpso_H2", "bgwo", "bpso"]
 
 
 def log_path(dataset: str, method: str, q: int, log_dir: Path = LOG_DIR) -> Path:
@@ -201,11 +209,14 @@ def main(argv=None) -> int:
     ap.add_argument("--runs", default="1-30", help="e.g. 1-30 or 1,2,5")
     ap.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     ap.add_argument("--config", default=None)
-    ap.add_argument("--log-dir", default=str(LOG_DIR))
+    ap.add_argument("--log-dir", default=None,
+                    help="default: results/<log_subdir of the config> (logs_v2 for the v2 config)")
     ap.add_argument("--overwrite", action="store_true")
     args = ap.parse_args(argv)
 
     cfg = load_config(args.config)
+    if args.log_dir is None:
+        args.log_dir = str(LOG_DIR.parent / cfg.get("log_subdir", "logs"))
     if args.methods in (["all"], ["main"], ["ablation"]):
         sel = args.methods[0]
         methods = [m for m, spec in METHODS.items() if sel == "all" or spec.group == sel]
