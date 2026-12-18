@@ -14,6 +14,16 @@ TABLE_DIR = RESULTS_DIR / "tables"
 FIGURE_DIR = RESULTS_DIR / "figures"
 
 
+def campaign_dir(cfg: dict, kind: str) -> Path:
+    """Results folder of the config's campaign: ``kind`` is "log", "table" or "figure".
+
+    v1 keeps results/logs, results/tables, results/figures; v2 uses results/logs_v2 etc., so the
+    first-submission results are never overwritten.
+    """
+    default = {"log": "logs", "table": "tables", "figure": "figures"}[kind]
+    return RESULTS_DIR / cfg.get(f"{kind}_subdir", default)
+
+
 def load_config(path: str | Path | None = None) -> dict:
     """Read the experiment settings from a JSON file.
 

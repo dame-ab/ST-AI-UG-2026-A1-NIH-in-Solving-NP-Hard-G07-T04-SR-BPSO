@@ -1,4 +1,8 @@
-"""Dataset loader for the five scikit-feature cancer microarray benchmarks (paper Table 4).
+"""Dataset loader for the seven scikit-feature cancer microarray benchmarks (paper Table 4).
+
+The first five are the benchmarks of the first submission (campaign v1). GLI_85 (glioma) and
+CLL_SUB_111 (B-cell chronic lymphocytic leukaemia) were added in the Phase 2 revision (campaign v2,
+decision D2) so that the benchmark covers more than 10,000 genes (22,283 and 11,340).
 
 The files are the MATLAB ``.mat`` files distributed at
 https://jundongl.github.io/scikit-feature/datasets.html . Each holds ``X`` (n x N) and ``Y`` (n x 1).
@@ -18,7 +22,7 @@ import scipy.io as sio
 from .config import DATA_DIR
 
 BASE_URL = "https://jundongl.github.io/scikit-feature/files/datasets/{name}.mat"
-DATASETS = ("colon", "ALLAML", "GLIOMA", "lung", "Prostate_GE")
+DATASETS = ("colon", "ALLAML", "GLIOMA", "lung", "Prostate_GE", "GLI_85", "CLL_SUB_111")
 
 
 @dataclass(frozen=True)

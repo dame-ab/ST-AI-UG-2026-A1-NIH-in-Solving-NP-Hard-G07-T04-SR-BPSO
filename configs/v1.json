@@ -2,6 +2,8 @@
   "_comment": "Campaign v1 (first submission, results/logs). Settings of paper Table 3 as submitted; kept so the v1 logs can be reproduced.",
   "campaign": "v1",
   "log_subdir": "logs",
+  "table_subdir": "tables",
+  "figure_subdir": "figures",
   "swarm": {
     "P": 30,
     "T": 100,

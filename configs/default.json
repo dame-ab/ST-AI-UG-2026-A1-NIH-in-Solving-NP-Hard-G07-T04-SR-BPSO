@@ -2,6 +2,8 @@
   "_comment": "Campaign v2 (Phase 2 revision, results/logs_v2). As v1, plus: balanced-error fitness (D4), ReliefF prior (D5), relevance-biased flips (D6) and greedy mRMR repair (D7), 5 inner folds (D15); see REVISION_PLAN.md. Identical on every dataset; never tuned per dataset.",
   "campaign": "v2",
   "log_subdir": "logs_v2",
+  "table_subdir": "tables_v2",
+  "figure_subdir": "figures_v2",
   "swarm": {
     "P": 30,
     "T": 100,

@@ -1,24 +1,29 @@
-"""Download the five benchmarks and regenerate paper Table 4 from the files.
+"""Download the benchmarks and regenerate paper Table 4 from the files.
 
     python -m experiments.profile_datasets
 
-Writes results/tables/datasets.csv and results/tables/datasets.tex. K_in is computed exactly:
+Writes datasets.csv and datasets.tex into the campaign's table folder (results/tables_v2 for the
+default v2 config, results/tables for configs/v1.json). K_in is computed exactly:
 the smallest number of inner folds over every outer fold of runs q = 1..30.
 """
 from __future__ import annotations
 
+import argparse
 import csv
 
 import numpy as np
 
-from common.config import TABLE_DIR, load_config
+from common.config import campaign_dir, load_config
 from common.cv import inner_splits, outer_splits
 from common.data import DATASETS, download, load_dataset, profile
 
 
-def main() -> None:
+def main(argv=None) -> None:
     """Profile every dataset and write the CSV and LaTeX versions of Table 4."""
-    cfg = load_config()
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--config", default=None, help="default: configs/default.json (campaign v2)")
+    cfg = load_config(ap.parse_args(argv).config)
+    TABLE_DIR = campaign_dir(cfg, "table")
     rows = []
     for name in DATASETS:
         download(name)
