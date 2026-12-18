@@ -111,8 +111,9 @@ def run_fold(method_name: str, ds, tr, te, q: int, f: int, cfg: dict) -> dict:
         rec.update(out)
         return rec
 
-    fit = WrapperFitness(X_tr, y_tr, inner, ds.C, alpha=cfg["fitness"]["alpha"], k=cfg["fitness"]["knn_k"],
-                         balanced=cfg["fitness"].get("balanced_error", False))
+    fcfg = {**cfg["fitness"], **method.fitness}           # per-method overrides (e.g. alpha = 1)
+    fit = WrapperFitness(X_tr, y_tr, inner, ds.C, alpha=fcfg["alpha"], k=fcfg["knn_k"],
+                         balanced=fcfg.get("balanced_error", False))
     ctx = FoldContext(X_tr=X_tr, y_tr=y_tr, n_classes=ds.C, q=q, f=f, seed=seed)
     rng = np.random.default_rng(seed)
     t0 = time.perf_counter()
@@ -181,7 +182,8 @@ def run_task(dataset: str, method_name: str, q: int, cfg: dict, out_path: str) -
 # Scheduling order of the methods (cheap and essential first); see the comment in main().
 PRIORITY = ["srbpso", "random_search", "f500_bpso", "lasso",
             "srbpso_V1", "srbpso_V2", "srbpso_V3", "srbpso_V4", "srbpso_V5", "srbpso_V6",
-            "srbpso_H1", "srbpso_H2", "bgwo", "bpso"]
+            "srbpso_H1", "srbpso_H2", "mrmr", "sahu2026", "elastic_net", "bgwo", "bpso",
+            "bpso_unrepaired"]
 
 
 def log_path(dataset: str, method: str, q: int, log_dir: Path = LOG_DIR) -> Path:

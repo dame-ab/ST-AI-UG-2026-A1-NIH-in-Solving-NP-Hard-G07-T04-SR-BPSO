@@ -22,7 +22,8 @@ class Method:
     target: str                # "module:function"
     label: str                 # name used in tables and figures
     kwargs: dict = field(default_factory=dict)
-    group: str = "main"        # "main" | "ablation"
+    group: str = "main"        # "main" | "ablation" | "sparsity" (4-row sparsity ablation, D11)
+    fitness: dict = field(default_factory=dict)   # overrides of cfg["fitness"] for this method only
 
     def resolve(self):
         """Import and return the function named by ``target``."""
@@ -46,6 +47,13 @@ register(Method("random_search", "metaheuristic", "baselines.random_search:rando
 register(Method("bpso", "metaheuristic", "baselines.bpso:bpso", "BPSO"))
 register(Method("bgwo", "metaheuristic", "baselines.bgwo:bgwo", "BGWO"))
 register(Method("f500_bpso", "metaheuristic", "baselines.bpso:f500_bpso", "F-500+BPSO"))
+# ---- Phase 2 baselines (revision R4), all under the K_max cap (D8) ------------------------------
+register(Method("elastic_net", "selector", "baselines.elastic_net:run_elastic_net_fold", "Elastic Net"))
+register(Method("mrmr", "selector", "baselines.mrmr:run_mrmr_fold", "mRMR + 3-NN"))
+register(Method("sahu2026", "metaheuristic", "baselines.sahu2026:sahu2026", "mRMR-BLO (Sahu 2026)"))
+# ---- 4-row sparsity ablation (D11): BPSO with no size pressure at all (alpha = 1) --------------
+register(Method("bpso_unrepaired", "metaheuristic", "baselines.bpso:bpso", "Unrepaired BPSO",
+                group="sparsity", fitness={"alpha": 1.0}))
 # ---- ablation variants (RQ3): exactly one operator switched off ----------------------------
 for _vid, _kw, _lab in [
     ("V1", {"seeding": False}, "V1: w/o relevance seeding"),

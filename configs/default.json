@@ -39,7 +39,8 @@
     "n_lambdas": 50,
     "lambda_ratio": 0.001,
     "max_iter": 2000,
-    "tol": 0.0001
+    "tol": 0.0001,
+    "select": "capped_bacc"
   },
   "baselines": {
     "filter_top": 500
@@ -53,5 +54,26 @@
     "Prostate_GE",
     "GLI_85",
     "CLL_SUB_111"
-  ]
+  ],
+  "elastic_net": {
+    "l1_ratio": 0.5,
+    "n_lambdas": 30,
+    "lambda_ratio": 0.01,
+    "max_iter": 1000,
+    "tol": 0.001,
+    "stop_factor": 2
+  },
+  "sahu2026": {
+    "n_lions": 30,
+    "n_prides": 4,
+    "nomad_frac": 0.2,
+    "sex_rate": 0.8,
+    "roam_frac": 0.2,
+    "mating_prob": 0.3,
+    "mutation_prob": 0.2,
+    "immigrate_rate": 0.4,
+    "hunt_prob": 0.5,
+    "mate_male_prob": 0.5,
+    "bound": 4.0
+  }
 }

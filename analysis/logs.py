@@ -22,6 +22,9 @@ from analysis.metrics import jaccard, kuncheva, nogueira
 from baselines.lasso import match_index
 from common.config import LOG_DIR
 
+ENET_ROWS = {"elastic_net": ("Elastic Net", "test_acc", "test_bacc"),
+             "elastic_net_knn": ("Elastic Net + 3-NN", "test_acc_knn", "test_bacc_knn")}
+
 LASSO_ROWS = {
     "lasso_cv": "Lasso-CV",
     "lasso_cv_knn": "Lasso-CV + 3-NN",
@@ -70,6 +73,13 @@ def per_run_values(logs, dataset: str, ref: str | None) -> dict[str, dict[int, d
     ref_logs = logs.get((dataset, ref), {}) if ref else {}
     for (d, m), runs in logs.items():
         if d != dataset:
+            continue
+        if m == "elastic_net":                       # own classifier and 3-NN on the same genes
+            for name, (label, acc_key, bacc_key) in ENET_ROWS.items():
+                rows[name] = {q: {"acc": _fold_mean(log, acc_key), "bacc": _fold_mean(log, bacc_key),
+                                  "size": _fold_mean(log, "n_selected"), "fitness": np.nan,
+                                  "time": _fold_mean(log, "time_s"), "label": label, "kind": "selector",
+                                  **_stability(log)} for q, log in runs.items()}
             continue
         if m == "lasso":
             for name, label in LASSO_ROWS.items():

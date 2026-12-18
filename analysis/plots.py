@@ -46,6 +46,11 @@ STYLE = {  # method -> (colour, line style, marker)
     "lasso_cv_knn":      (SLOTS[5], "-", "P"),
     "lasso_matched":     (SLOTS[6], "-", "X"),
     "lasso_matched_knn": (SLOTS[6], "-", "X"),
+    "elastic_net":       ("#191919", "-", "p"),
+    "elastic_net_knn":   ("#191919", "-", "p"),
+    "mrmr":              (SLOTS[7], (0, (3, 1)), "8"),
+    "sahu2026":          ("#666666", (0, (5, 2, 1, 2)), "d"),
+    "bpso_unrepaired":   (SLOTS[2], (0, (1, 3)), "<"),
 }
 # ablation variants: one neutral ink each with distinct dashes; the full model keeps slot 1
 ABL_STYLE = {
