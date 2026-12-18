@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
+from analysis.metrics import jaccard, kuncheva, nogueira
 from baselines.lasso import match_index
 from common.config import LOG_DIR
 
@@ -44,8 +45,27 @@ def _fold_mean(log: dict, key: str):
     return float(np.mean(vals)) if vals else np.nan
 
 
+def _stability(log: dict, key: str = "selected") -> dict:
+    """Stability of the subsets selected on the outer folds of one run (``analysis.metrics``).
+
+    Kuncheva is reported only when every fold selected the same number of genes; Nogueira's
+    estimator (equal to mean Kuncheva in that case) and Jaccard are always reported. NaN when the
+    log has no gene count (``n_genes``) or a fold lacks its subset.
+    """
+    nan = {"stab": np.nan, "kun": np.nan, "jac": np.nan}
+    D = log.get("n_genes")
+    subsets = [f.get(key) for f in log["folds"]]
+    if not D or len(subsets) < 2 or any(s is None for s in subsets):
+        return nan
+    sizes = {len(s) for s in subsets}
+    kun = kuncheva(subsets, D) if len(sizes) == 1 and 0 < next(iter(sizes)) < D else np.nan
+    return {"stab": nogueira(subsets, D), "kun": kun, "jac": jaccard(subsets)}
+
+
 def per_run_values(logs, dataset: str, ref: str | None) -> dict[str, dict[int, dict]]:
-    """{row_name: {q: {"acc", "size", "fitness", "time", "label", "kind"}}} for one dataset."""
+    """{row_name: {q: {"acc", "bacc", "size", "fitness", "time", "stab", "kun", "jac", "label",
+    "kind"}}} for one dataset. ``stab`` is Nogueira's stability, ``kun`` Kuncheva (equal sizes
+    only), ``jac`` Jaccard, all over the outer folds of the run; ``bacc`` is balanced accuracy."""
     rows: dict[str, dict[int, dict]] = {}
     ref_logs = logs.get((dataset, ref), {}) if ref else {}
     for (d, m), runs in logs.items():
@@ -63,23 +83,31 @@ def per_run_values(logs, dataset: str, ref: str | None) -> dict[str, dict[int, d
                         ref_sizes = {fr["fold"]: fr["n_selected"] for fr in ref_logs[q]["folds"]}
                         if any(fr["fold"] not in ref_sizes for fr in log["folds"]):
                             continue
-                        accs, sizes = [], []
+                        accs, baccs, sizes = [], [], []
+                        bkey = "test_bacc_knn" if knn else "test_bacc"
                         for fr in log["folds"]:
                             i = match_index(fr["path"]["size"], ref_sizes[fr["fold"]])
                             accs.append(fr["path"]["test_acc_knn" if knn else "test_acc"][i])
+                            baccs.append(fr["path"][bkey][i] if bkey in fr["path"] else np.nan)
                             sizes.append(fr["path"]["size"][i])
                         acc, size = float(np.mean(accs)), float(np.mean(sizes))
+                        bacc = float(np.mean(baccs))
+                        stab = {"stab": np.nan, "kun": np.nan, "jac": np.nan}   # matched genes are not logged
                     else:
                         acc = _fold_mean(log, "test_acc_knn" if knn else "test_acc")
+                        bacc = _fold_mean(log, "test_bacc_knn" if knn else "test_bacc")
                         size = _fold_mean(log, "n_selected")
-                    vals[q] = {"acc": acc, "size": size, "fitness": np.nan,
-                               "time": _fold_mean(log, "time_s"), "label": label, "kind": "selector"}
+                        stab = _stability(log)
+                    vals[q] = {"acc": acc, "bacc": bacc, "size": size, "fitness": np.nan,
+                               "time": _fold_mean(log, "time_s"), "label": label, "kind": "selector", **stab}
                 if vals:
                     rows[name] = vals
             continue
-        rows[m] = {q: {"acc": _fold_mean(log, "test_acc"), "size": _fold_mean(log, "n_selected"),
+        rows[m] = {q: {"acc": _fold_mean(log, "test_acc"), "bacc": _fold_mean(log, "test_bacc"),
+                       "size": _fold_mean(log, "n_selected"),
                        "fitness": _fold_mean(log, "fitness"), "time": _fold_mean(log, "time_s"),
-                       "label": log["label"], "kind": log["kind"]} for q, log in runs.items()}
+                       "label": log["label"], "kind": log["kind"], **_stability(log)}
+                   for q, log in runs.items()}
     return rows
 
 

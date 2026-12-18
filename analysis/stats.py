@@ -14,9 +14,17 @@ With alpha = 0.99, one point of F is almost one point of inner-CV error rate.
 The ablation table reports Delta F the same way, (F_variant - F_full) * 100 percentage points,
 next to the relative change.
 
-    python -m analysis.stats --ref srbpso
+Phase 2 additions (revision R3, R5): balanced accuracy (BA) and subset stability (Nogueira,
+Kuncheva, Jaccard; see analysis/metrics.py) per run; Wilcoxon + Holm on BA and stability; a
+win/tie/loss table of the reference against every other method; and the Friedman test with the
+Nemenyi critical difference (Demsar, JMLR 7, 2006), both across datasets (on mean BA per dataset)
+and within each dataset (on the 30 paired runs).
 
-Outputs in results/tables/: per_run.csv, comparison.csv, comparison.tex, ablation.csv, ablation.tex
+    python -m analysis.stats --ref srbpso
+    python -m analysis.stats --log-dir results/logs --recompute-v1-bacc   # early look at v1 logs
+
+Outputs in the table directory: per_run.csv, comparison.csv, comparison.tex, ablation.csv,
+ablation.tex, wtl.csv, wtl.tex, friedman.csv
 """
 from __future__ import annotations
 
@@ -26,7 +34,7 @@ import math
 from pathlib import Path
 
 import numpy as np
-from scipy.stats import wilcoxon
+from scipy.stats import friedmanchisquare, rankdata, studentized_range, wilcoxon
 
 from analysis.logs import load_logs, per_run_values
 from common.config import LOG_DIR, TABLE_DIR
@@ -68,6 +76,49 @@ def paired_wilcoxon(a: dict[int, float], b: dict[int, float]) -> tuple[float, in
     return float(wilcoxon(x, y, zero_method="wilcox", alternative="two-sided").pvalue), int(x.size), float(np.median(d))
 
 
+def nemenyi_cd(k: int, n: int, alpha: float = ALPHA) -> float:
+    """Nemenyi critical difference of average ranks for k methods on n blocks (Demsar 2006).
+
+    CD = q_alpha * sqrt(k (k + 1) / (6 n)), with q_alpha the studentized-range quantile / sqrt(2).
+    """
+    q = studentized_range.ppf(1.0 - alpha, k, np.inf) / math.sqrt(2.0)
+    return float(q * math.sqrt(k * (k + 1) / (6.0 * n)))
+
+
+def friedman_nemenyi(scores: np.ndarray, higher_is_better: bool = True) -> dict:
+    """Friedman test on an (n blocks x k methods) score matrix, plus Nemenyi's CD.
+
+    Ranks are computed within each block (rank 1 = best; ties get the average rank).
+
+    Returns:
+        dict with ``k``, ``n``, ``chi2``, ``p``, ``F_F`` (Iman-Davenport statistic), ``cd`` and
+        ``avg_ranks`` (one per method, same order as the columns).
+    """
+    X = np.asarray(scores, dtype=float)
+    n, k = X.shape
+    ranks = np.vstack([rankdata(-row if higher_is_better else row) for row in X])
+    avg = ranks.mean(axis=0)
+    chi2, p = friedmanchisquare(*X.T)
+    denom = n * (k - 1) - chi2
+    ff = float((n - 1) * chi2 / denom) if denom > 0 else math.inf
+    return {"k": k, "n": n, "chi2": float(chi2), "p": float(p), "F_F": ff,
+            "cd": nemenyi_cd(k, n), "avg_ranks": avg.tolist()}
+
+
+def wtl_symbol(p_holm: float, diff: float) -> str:
+    """'+' if the reference is significantly better, '-' if significantly worse, '=' otherwise.
+
+    ``diff`` is reference minus other on a higher-is-better metric; NaN p gives 'n/a'.
+    """
+    if p_holm is None or math.isnan(p_holm):
+        return "n/a"
+    if p_holm < ALPHA and diff > 0:
+        return "+"
+    if p_holm < ALPHA and diff < 0:
+        return "-"
+    return "="
+
+
 def _stats(vals: list[float], best: str) -> tuple[float, float, float]:
     """(mean, sample std, best) of the non-NaN values; ``best`` is "max" or "min"."""
     v = np.array([x for x in vals if not np.isnan(x)], dtype=float)
@@ -98,6 +149,12 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         fit = {q: r["fitness"] for q, r in v.items()}
         row = {"dataset": dataset, "method": m, "label": next(iter(v.values()))["label"], "runs": len(v)}
         row["acc_mean"], row["acc_std"], row["acc_best"] = _stats(list(acc.values()), "max")
+        bacc = {q: r.get("bacc", math.nan) for q, r in v.items()}
+        stab = {q: r.get("stab", math.nan) for q, r in v.items()}
+        row["bacc_mean"], row["bacc_std"], row["bacc_best"] = _stats(list(bacc.values()), "max")
+        row["stab_mean"], row["stab_std"], _ = _stats(list(stab.values()), "max")
+        row["kun_mean"], row["kun_std"], _ = _stats([r.get("kun", math.nan) for r in v.values()], "max")
+        row["jac_mean"], row["jac_std"], _ = _stats([r.get("jac", math.nan) for r in v.values()], "max")
         row["size_mean"], row["size_std"], _ = _stats([r["size"] for r in v.values()], "min")
         row["F_mean"], row["F_std"], row["F_best"] = _stats(list(fit.values()), "min")
         row["time_mean"], _, _ = _stats([r["time"] for r in v.values()], "min")
@@ -106,13 +163,26 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         if m != ref and ref in main:
             ref_acc = {q: r["acc"] for q, r in main[ref].items()}
             row["p_acc"], row["n_pairs"], row["dmed_acc"] = paired_wilcoxon(ref_acc, acc)
+            row["p_bacc"], row["n_pairs_bacc"], row["dmed_bacc"] = paired_wilcoxon(
+                {q: r.get("bacc", math.nan) for q, r in main[ref].items()}, bacc)
+            row["p_stab"], _, row["dmed_stab"] = paired_wilcoxon(
+                {q: r.get("stab", math.nan) for q, r in main[ref].items()}, stab)
             if m in meta:
                 row["p_F"], _, row["dmed_F"] = paired_wilcoxon({q: r["fitness"] for q, r in main[ref].items()}, fit)
         out.append(row)
-    for key in ("p_acc", "p_F"):
+    for key in ("p_acc", "p_bacc", "p_stab", "p_F"):
         adj = holm([r.get(key, math.nan) for r in out])
         for r, a in zip(out, adj):
             r[key + "_holm"] = a
+    ref_row = next((r for r in out if r["method"] == ref), None)
+    for r in out:
+        if r["method"] == ref or ref_row is None:
+            continue
+        for metric in ("bacc", "stab"):
+            d = r.get(f"dmed_{metric}", math.nan)
+            if not d or math.isnan(d):          # median difference 0 or missing: use the mean difference
+                d = ref_row[f"{metric}_mean"] - r[f"{metric}_mean"]
+            r[f"wtl_{metric}"] = wtl_symbol(r.get(f"p_{metric}_holm", math.nan), d)
     lasso_rows = ["lasso_cv", "lasso_cv_knn", "lasso_matched", "lasso_matched_knn"]
     order = {m: i for i, m in enumerate(list(METHODS) + lasso_rows)}
     out.sort(key=lambda r: (r["method"] == ref, order.get(r["method"], 99)))
@@ -229,6 +299,73 @@ def ablation_tex(all_rows: list[dict], ref: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+def wtl_table(comp: list[dict], ref: str, metric: str = "bacc") -> list[dict]:
+    """One row per compared method: its win/tie/loss symbol on every dataset and the totals.
+
+    The symbols are from the reference's point of view ('+' = reference significantly better).
+    """
+    datasets = list(dict.fromkeys(r["dataset"] for r in comp))
+    methods = list(dict.fromkeys(r["method"] for r in comp if r["method"] != ref))
+    out = []
+    for m in methods:
+        row = {"method": m, "label": next(r["label"] for r in comp if r["method"] == m)}
+        for d in datasets:
+            hit = [r for r in comp if r["dataset"] == d and r["method"] == m]
+            row[d] = hit[0].get(f"wtl_{metric}", "n/a") if hit else "n/a"
+        syms = [row[d] for d in datasets]
+        row["W/T/L"] = f"{syms.count('+')}/{syms.count('=')}/{syms.count('-')}"
+        out.append(row)
+    return out
+
+
+def wtl_tex(rows: list[dict], datasets: list[str]) -> str:
+    """LaTeX tabular of the win/tie/loss table ($+$/$=$/$-$ per dataset, totals last)."""
+    sym = {"+": "$+$", "=": "$=$", "-": "$-$", "n/a": "--"}
+    lines = [r"\begin{tabular}{l" + "c" * len(datasets) + "c}", r"\toprule",
+             "Method & " + " & ".join(_tex_escape(d) for d in datasets) + r" & W/T/L \\", r"\midrule"]
+    for r in rows:
+        lines.append(_tex_escape(r["label"]) + " & " + " & ".join(sym[r[d]] for d in datasets)
+                     + f" & {r['W/T/L']} \\\\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    return "\n".join(lines) + "\n"
+
+
+def friedman_rows(comp: list[dict], per_run_rows: list[dict], metric: str = "bacc") -> list[dict]:
+    """Friedman + Nemenyi across datasets (on per-dataset means) and within each dataset (on runs).
+
+    Only methods with a finite value in every block take part; a scope with fewer than three
+    such methods or two blocks is skipped.
+    """
+    out = []
+    datasets = list(dict.fromkeys(r["dataset"] for r in comp))
+    means = {(r["dataset"], r["method"]): r.get(f"{metric}_mean", math.nan) for r in comp}
+    methods = [m for m in dict.fromkeys(r["method"] for r in comp)
+               if all(not math.isnan(means.get((d, m), math.nan)) for d in datasets)]
+    if len(methods) >= 3 and len(datasets) >= 2:
+        X = np.array([[means[(d, m)] for m in methods] for d in datasets])
+        res = friedman_nemenyi(X)
+        out.append({"scope": "across datasets", "dataset": "all", "metric": metric, **res,
+                    "methods": ";".join(methods),
+                    "avg_ranks": ";".join(f"{x:.3f}" for x in res["avg_ranks"])})
+    for d in datasets:
+        runs: dict[str, dict[int, float]] = {}
+        for r in per_run_rows:
+            if r["dataset"] == d and not math.isnan(r.get(metric, math.nan)):
+                runs.setdefault(r["method"], {})[r["run"]] = r[metric]
+        if not runs:
+            continue
+        common = set.intersection(*(set(v) for v in runs.values()))
+        ms = [m for m in runs if len(common) >= 2]
+        if len(ms) < 3:
+            continue
+        qs = sorted(common)
+        X = np.array([[runs[m][q] for m in ms] for q in qs])
+        res = friedman_nemenyi(X)
+        out.append({"scope": "within dataset", "dataset": d, "metric": metric, **res,
+                    "methods": ";".join(ms), "avg_ranks": ";".join(f"{x:.3f}" for x in res["avg_ranks"])})
+    return out
+
+
 def main(argv=None) -> int:
     """Command-line entry point: build every table from the logs and print a summary."""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -236,9 +373,14 @@ def main(argv=None) -> int:
     ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
     ap.add_argument("--log-dir", default=str(LOG_DIR))
     ap.add_argument("--out-dir", default=str(TABLE_DIR))
+    ap.add_argument("--recompute-v1-bacc", action="store_true",
+                    help="rebuild balanced accuracy of v1 logs from their stored genes (in memory)")
     args = ap.parse_args(argv)
 
     logs = load_logs(args.log_dir)
+    if args.recompute_v1_bacc:
+        from analysis.recompute_v1 import add_v1_bacc
+        print(f"recomputed balanced accuracy for {add_v1_bacc(logs)} folds (every one matched its logged accuracy)")
     per_run, comp, abl = [], [], []
     for d in args.datasets:
         rows = per_run_values(logs, d, args.ref)
@@ -247,7 +389,8 @@ def main(argv=None) -> int:
         for m, v in rows.items():
             for q, r in sorted(v.items()):
                 per_run.append({"dataset": d, "method": m, "run": q,
-                                **{k: r[k] for k in ("acc", "size", "fitness", "time")}})
+                                **{k: r.get(k, math.nan) for k in ("acc", "bacc", "size", "fitness", "time",
+                                                                   "stab", "kun", "jac")}})
         comp += comparison_rows(rows, d, args.ref)
         abl += ablation_rows(rows, d, args.ref)
 
@@ -260,6 +403,19 @@ def main(argv=None) -> int:
     if abl:
         write_csv(out / "ablation.csv", abl)
         (out / "ablation.tex").write_text(ablation_tex(abl, args.ref), encoding="utf-8")
+    if comp and any(r["method"] == args.ref for r in comp):
+        wtl = wtl_table(comp, args.ref)
+        write_csv(out / "wtl.csv", wtl)
+        (out / "wtl.tex").write_text(wtl_tex(wtl, list(dict.fromkeys(r["dataset"] for r in comp))),
+                                     encoding="utf-8")
+        for r in wtl:
+            print(f"W/T/L (BA) {args.ref} vs {r['label']:22s} {r['W/T/L']}")
+    fr = friedman_rows(comp, per_run)
+    if fr:
+        write_csv(out / "friedman.csv", fr)
+        for r in fr:
+            print(f"Friedman {r['scope']:15s} {r['dataset']:12s} k={r['k']} n={r['n']} "
+                  f"chi2={r['chi2']:.2f} p={r['p']:.2e} CD={r['cd']:.3f}")
 
     for r in comp:
         p = r.get("p_acc_holm", math.nan)
