@@ -123,6 +123,8 @@ python -m experiments.profile_datasets
 python -m tests.test_core
 python -m tests.test_srbpso
 python -m tests.test_operators
+python -m tests.test_metrics   # Phase 2: balanced accuracy, stability, Friedman/Nemenyi (offline)
+python -m tests.test_v2        # Phase 2: ReliefF, mRMR repair, biased flips, hybrids, leakage check (offline)
 
 # 3. 30 independent runs (resumable: finished runs are skipped)
 python -m experiments.run --methods main --datasets all --runs 1-30 --jobs 8
