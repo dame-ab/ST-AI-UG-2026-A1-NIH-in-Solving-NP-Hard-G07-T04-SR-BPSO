@@ -9,6 +9,16 @@ every other setting and the seeds fixed:
     repair=False          V3  only empty masks are repaired (K_max not enforced)
     redundancy=False      V4  Phase A of the repair is skipped (relevance pruning only)
     mutation=False        V5  Delta = infinity (no stagnation mutation)
+
+Phase 2 revision (campaign v2), selected through ``cfg["srbpso"]``; a key that is absent keeps
+the v1 behaviour, so v1 logs stay reproducible from the configuration stored in them:
+    prior      "anova" (v1) | "relieff": relevance phi from ReliefF on D_tr (srbpso/relief.py)
+    flip_bias  null (v1) | lambda in (0, 1]: relevance-biased flips, see ``flip_biased``
+    repair     "threshold" (v1, SparsityRepair) | "mrmr" (MRMRRepair, revision guide Eq. 1)
+Additional switches of the v2 engine:
+    biased_flip=False     V6  plain flips even when flip_bias is set
+    hybrid="ga"           H1  + GA uniform crossover of personal bests for the worst particles
+    hybrid="ssa"          H2  + Salp Swarm leader-chain update for the worse half of the swarm
 """
 from __future__ import annotations
 
@@ -18,7 +28,8 @@ from common.fitness import WrapperFitness
 from common.knn import zscore_stats
 from common.optim import OptResult
 from srbpso.relevance import anova_f, relevance, seeding_probabilities
-from srbpso.repair import SparsityRepair
+from srbpso.relief import relieff
+from srbpso.repair import MRMRRepair, SparsityRepair
 
 
 # ---- update equations (pure functions, checked against the walkthrough of Section 3.4) -------
@@ -55,10 +66,30 @@ def flip(s, v, u):
     return np.logical_xor(s, u < transfer(v))
 
 
+def flip_biased(s, v, u, phi, lam: float):
+    """Relevance-biased flip (Phase 2, revision R1): bit j flips when u_j < |tanh(v_j)| * b_j, with
+
+        b_j = lam + (1 - lam) * phi_j         if s_j = 0 (a relevant gene enters more easily)
+        b_j = lam + (1 - lam) * (1 - phi_j)   if s_j = 1 (a relevant gene leaves less easily)
+
+    phi_j in [eps, 1] is the ReliefF relevance of gene j on D_tr. lam = 1 gives the plain flip of
+    Eq. (10); lam > 0 keeps every flip possible, so no gene is ever locked in or out.
+    """
+    b = np.where(s, lam + (1.0 - lam) * (1.0 - phi), lam + (1.0 - lam) * phi)
+    return np.logical_xor(s, u < transfer(v) * b)
+
+
+def _tournament(Fp: np.ndarray, rng: np.random.Generator, size: int = 2) -> int:
+    """Index of the best of ``size`` uniformly drawn particles (by personal-best F)."""
+    cand = rng.choice(Fp.size, size=size, replace=False)
+    return int(cand[np.argmin(Fp[cand])])
+
+
 # ---- engine ------------------------------------------------------------------------------------
 def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *,
             seeding: bool = True, time_varying: bool = True, repair: bool = True,
-            redundancy: bool = True, mutation: bool = True) -> OptResult:
+            redundancy: bool = True, mutation: bool = True, biased_flip: bool = True,
+            hybrid: str | None = None) -> OptResult:
     """Run SR-BPSO (Algorithm 1) on one outer fold.
 
     Args:
@@ -66,8 +97,9 @@ def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *
         ctx: fold context exposing ``X_tr``, ``y_tr`` and ``n_classes`` (outer-training data only).
         rng: random generator seeded with 100 q + f, the only source of randomness.
         cfg: experiment configuration (``swarm`` and ``srbpso`` sections of Table 3).
-        seeding, time_varying, repair, redundancy, mutation: ablation switches; setting one to
-            False gives variant V1..V5 (see the module docstring).
+        seeding, time_varying, repair, redundancy, mutation, biased_flip: ablation switches;
+            setting one to False gives variant V1..V6 (see the module docstring).
+        hybrid: None, "ga" (H1) or "ssa" (H2); both keep exactly P evaluations per iteration.
 
     Returns:
         The best mask found (gbest) with its F and E_CV, the per-iteration best-so-far and
@@ -86,13 +118,25 @@ def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *
 
     # Algorithm 1, lines 1-2: relevance, seeding probabilities, z-scored D_tr (inner folds are
     # already fixed inside ``fitness``)
-    a = anova_f(ctx.X_tr, ctx.y_tr, ctx.n_classes)
+    if sp.get("prior", "anova") == "relieff":
+        a = relieff(ctx.X_tr, ctx.y_tr, ctx.n_classes, sp.get("relieff_k", 10))
+    else:
+        a = anova_f(ctx.X_tr, ctx.y_tr, ctx.n_classes)
     phi = relevance(a, sp["eps_phi"])
+    lam = sp.get("flip_bias")
+    use_bias = biased_flip and lam is not None                                   # V6
     p = seeding_probabilities(phi, sp["k0"]) if seeding else np.full(N, min(1.0, sp["k0"] / N))  # V1
     mu, sd = zscore_stats(ctx.X_tr)
     Z = (ctx.X_tr - mu) / sd
     Z[:, ctx.X_tr.std(axis=0) == 0] = 0.0          # constant gene -> z = 0 -> rho = 0
-    R = SparsityRepair(Z, phi, sp["K_max"], sp["tau"], enforce_budget=repair, redundancy=redundancy)  # V3, V4
+    if sp.get("repair", "threshold") == "mrmr":
+        R = MRMRRepair(Z, phi, sp["K_max"], sp.get("repair_guard", 4),
+                       enforce_budget=repair, redundancy=redundancy)              # V3, V4
+    else:
+        R = SparsityRepair(Z, phi, sp["K_max"], sp["tau"], enforce_budget=repair, redundancy=redundancy)
+    if hybrid not in (None, "ga", "ssa"):
+        raise ValueError(f"unknown hybrid {hybrid!r}")
+    n_ga = max(1, round(sp.get("ga_frac", 0.2) * P)) if hybrid == "ga" else 0
 
     # lines 3-7: initial swarm
     S = np.zeros((P, N), dtype=bool)
@@ -123,7 +167,22 @@ def sr_bpso(fitness: WrapperFitness, ctx, rng: np.random.Generator, cfg: dict, *
         r2 = rng.random((P, N))
         u = rng.random((P, N))
         V = velocity_update(V, S, Pb, g_t[None, :], w, c1, c2, r1, r2, vbar)       # line 14
-        S = flip(S, V, u)                                                         # line 15
+        S_prev = S
+        S = flip_biased(S, V, u, phi, lam) if use_bias else flip(S, V, u)         # line 15
+        if hybrid == "ga":
+            # H1: the n_ga worst particles (by current F, ties -> larger index) are replaced by a
+            # uniform-crossover child of two tournament-selected personal bests
+            for i in np.argsort(-F, kind="stable")[:n_ga]:
+                p1, p2 = _tournament(Fp, rng), _tournament(Fp, rng)
+                S[i] = np.where(rng.random(N) < 0.5, Pb[p1], Pb[p2])
+        elif hybrid == "ssa":
+            # H2: particles ranked by personal-best F; the better half keeps its PSO move, each
+            # particle of the worse half takes every bit from its predecessor in the chain (already
+            # updated) or from its own previous position with probability 0.5 (binary midpoint)
+            chain = np.lexsort((np.arange(P), Fp))
+            for r in range(P // 2, P):
+                i, prev = chain[r], chain[r - 1]
+                S[i] = np.where(rng.random(N) < 0.5, S[prev], S_prev[i])
         for i in range(P):
             pre_sizes.append(int(S[i].sum()))
             S[i] = R(S[i], rng)                                                   # line 16

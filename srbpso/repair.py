@@ -92,3 +92,86 @@ class SparsityRepair:
         """Counters accumulated over every call, for the run log."""
         return {"repair_calls": self.n_calls, "repair_empty": self.n_empty, "repair_acted": self.n_acted,
                 "pruned_redundancy": self.n_pruned_A, "pruned_relevance": self.n_pruned_B}
+
+
+class MRMRRepair:
+    """Hard-cardinality greedy mRMR repair (Phase 2 revision R2, revision guide Eq. 1).
+
+    Same contract as :class:`SparsityRepair`: ``R(s, rng)`` returns a mask with 1 <= ||s||_0 <= K_max
+    and never modifies its input.
+
+    * Empty mask: one gene drawn with probability phi_j / sum phi is switched on.
+    * 1 <= ||s||_0 <= K_max: unchanged.
+    * ||s||_0 > K_max:
+      1. cost guard: if more than ``guard * K_max`` genes are on, only the ``guard * K_max`` most
+         relevant are kept (ranked by decreasing phi, ties: smaller index);
+      2. greedy mRMR: while |S| > K_max, remove
+             j* = argmin_{j in S} [ phi_j - 1/(|S|-1) * sum_{k in S, k != j} |rho_jk| ],
+         ties broken by removing the lower-ranked gene. The result has exactly K_max genes.
+
+    rho is the Pearson correlation on the z-scored D_tr (constant gene: rho = 0). The |S| x |S|
+    correlation block is computed once per call and the redundancy sums are updated after every
+    removal, so a call costs O(|S|^2 n_tr) for the block plus O(|S|^2) for the loop, with
+    |S| <= guard * K_max.
+
+    Ablation switches: ``enforce_budget=False`` (V3) repairs empty masks only; ``redundancy=False``
+    (V4) drops the redundancy term, i.e. keeps the K_max most relevant genes.
+    """
+
+    def __init__(self, Z: np.ndarray, phi: np.ndarray, K_max: int, guard: int = 4,
+                 enforce_budget: bool = True, redundancy: bool = True):
+        self.Z = Z
+        self.n = Z.shape[0]
+        self.phi = np.asarray(phi, dtype=float)
+        self.p_empty = self.phi / self.phi.sum()
+        self.K_max = int(K_max)
+        self.cap = int(guard) * self.K_max
+        self.enforce_budget = enforce_budget
+        self.redundancy = redundancy
+        # diagnostics, reported in the run log through stats()
+        self.n_calls = self.n_empty = self.n_acted = self.n_pruned_guard = self.n_pruned_mrmr = 0
+
+    def __call__(self, s: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        self.n_calls += 1
+        s = np.asarray(s, dtype=bool)
+        m = int(s.sum())
+        if m == 0:
+            self.n_empty += 1
+            s = s.copy()
+            s[rng.choice(s.size, p=self.p_empty)] = True
+            return s
+        if not self.enforce_budget or m <= self.K_max:
+            return s
+        self.n_acted += 1
+        idx = np.flatnonzero(s)
+        S = idx[np.lexsort((idx, -self.phi[idx]))]          # decreasing phi, ties smaller j
+        if S.size > self.cap:                                # cost guard
+            self.n_pruned_guard += S.size - self.cap
+            S = S[: self.cap]
+        if self.redundancy:
+            Zs = self.Z[:, S]
+            C = np.abs(Zs.T @ Zs) / self.n
+            np.fill_diagonal(C, 0.0)
+            red = C.sum(axis=1)
+            phi_S = self.phi[S]
+            alive = np.ones(S.size, dtype=bool)
+            size = S.size
+            while size > self.K_max:
+                score = np.where(alive, phi_S - red / (size - 1), np.inf)
+                j = int(np.flatnonzero(score == score.min())[-1])   # tie -> lowest-ranked gene
+                alive[j] = False
+                red -= C[:, j]
+                size -= 1
+                self.n_pruned_mrmr += 1
+            S = S[alive]
+        else:
+            self.n_pruned_mrmr += S.size - self.K_max
+            S = S[: self.K_max]
+        out = np.zeros_like(s)
+        out[S] = True
+        return out
+
+    def stats(self) -> dict:
+        """Counters accumulated over every call, for the run log."""
+        return {"repair_calls": self.n_calls, "repair_empty": self.n_empty, "repair_acted": self.n_acted,
+                "pruned_guard": self.n_pruned_guard, "pruned_mrmr": self.n_pruned_mrmr}
