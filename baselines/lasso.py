@@ -11,6 +11,11 @@
   subset size returned by SR-BPSO in the same run and fold. Because that target is only known
   after SR-BPSO has run, the whole path (support size and both test accuracies for every lambda)
   is logged here, and the matching is done in ``analysis/stats.py``.
+* Phase 2 (campaign v2, ``lasso.select = "capped_bacc"``): the reported operating point is the one
+  with the best inner-CV *balanced* accuracy among the path points whose full-training support has
+  1..K_max genes (the common cap, D8; ties -> larger lambda). The v1 rule (``"cv_acc"``, the
+  default) is kept so v1 stays reproducible, and the uncapped v1 choice is logged as
+  ``cv_index_uncapped`` for reference.
 * Every operating point is evaluated twice: with Lasso's own predictions and with the 3-NN
   wrapper classifier on the selected genes.
 
@@ -102,6 +107,7 @@ def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: in
 
     # ---- inner CV accuracy of every lambda (Lasso's own predictions) ------------------------
     inner_acc = np.zeros((len(inner_folds), len(lambdas)))
+    inner_bacc = np.zeros_like(inner_acc)
     n_warn = 0
     for a, (tr, va) in enumerate(inner_folds):
         m_in, s_in = zscore_stats(X_tr[tr])
@@ -109,14 +115,24 @@ def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: in
         models, _, w = fit_path(Xa, y_tr[tr], lambdas, n_classes, seed, lcfg["max_iter"], lcfg["tol"])
         n_warn += w
         for b, m in enumerate(models):
-            inner_acc[a, b] = np.mean(m.predict(Xb) == y_tr[va])
+            pred = m.predict(Xb)
+            inner_acc[a, b] = np.mean(pred == y_tr[va])
+            inner_bacc[a, b] = balanced_accuracy(y_tr[va], pred, n_classes)
     cv_acc = inner_acc.mean(axis=0)
-    best = int(np.flatnonzero(cv_acc == cv_acc.max())[0])  # first = largest lambda = sparsest
+    cv_bacc = inner_bacc.mean(axis=0)
+    best_uncapped = int(np.flatnonzero(cv_acc == cv_acc.max())[0])  # first = largest lambda = sparsest
 
     # ---- full path on the outer-training part, tested once on the outer test fold -----------
     models, supports, w = fit_path(Xz_tr, y_tr, lambdas, n_classes, seed, lcfg["max_iter"], lcfg["tol"])
     n_warn += w
     sizes = supports.sum(axis=1)
+    select = lcfg.get("select", "cv_acc")
+    if select == "capped_bacc":
+        best = capped_index(sizes, cv_bacc, cfg["srbpso"]["K_max"])
+    elif select == "cv_acc":
+        best = best_uncapped
+    else:
+        raise ValueError(f"unknown lasso.select {select!r}")
     pred_lasso = [m.predict(Xz_te) for m in models]
     pred_knn = [_knn_pred_on_support(X_tr, y_tr, X_te, s, n_classes, k) for s in supports]
     acc_lasso = np.array([np.mean(p == y_te) for p in pred_lasso])
@@ -132,10 +148,13 @@ def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: in
         "n_selected": int(sizes[best]),
         "selected": np.flatnonzero(supports[best]).tolist(),
         "cv_index": best,
+        "cv_index_uncapped": best_uncapped,
+        "select": select,
         "path": {
             "lambda": lambdas.tolist(),
             "size": sizes.tolist(),
             "inner_cv_acc": cv_acc.tolist(),
+            "inner_cv_bacc": cv_bacc.tolist(),
             "test_acc": acc_lasso.tolist(),
             "test_acc_knn": acc_knn.tolist(),
             "test_bacc": bacc_lasso.tolist(),
@@ -143,6 +162,22 @@ def run_lasso_fold(X_tr, y_tr, X_te, y_te, inner_folds, n_classes: int, seed: in
         },
         "convergence_warnings": int(n_warn),
     }
+
+
+def capped_index(sizes, cv_score, cap: int) -> int:
+    """Index of the best ``cv_score`` among path points with 1 <= size <= ``cap``.
+
+    Ties go to the smaller index (larger lambda, sparser model). If no point qualifies, the point
+    with the smallest positive size is used, or index 0 when every point is empty.
+    """
+    sizes = np.asarray(sizes)
+    score = np.asarray(cv_score, dtype=float)
+    ok = np.flatnonzero((sizes >= 1) & (sizes <= cap) & ~np.isnan(score[: sizes.size]))
+    if ok.size:
+        s = score[ok]
+        return int(ok[np.flatnonzero(s == s.max())[0]])
+    pos = np.flatnonzero(sizes >= 1)
+    return int(pos[np.argmin(sizes[pos])]) if pos.size else 0
 
 
 def match_index(path_sizes, target: int) -> int:
