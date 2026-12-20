@@ -8,17 +8,19 @@ methods within a dataset.
 
 ## Who runs what
 
-The split balances the measured cost from the pilot (runs 1–2 of everything, 18–19 Dec 2026, on an
-Intel i5-12500H, 12 cores / 16 threads, 15 workers). Times are for that laptop; on an 8-thread
-laptop expect roughly twice as long.
+The split balances the cost measured in a pilot run (runs 1–2 of every method on every dataset,
+18–19 Dec 2026, on an Intel i5-12500H laptop, 12 cores / 16 threads, 15 workers): about 62–67
+CPU-hours per person. Times are for that laptop; on an 8-thread laptop expect roughly twice as long.
 
-| Member | Dataset(s) | CPU-hours (30 runs) | Wall time, 16-thread laptop | Wall time, 8-thread laptop |
+| Member | Dataset(s), in this order | CPU-hours (30 runs) | Wall time, 16-thread laptop | Wall time, 8-thread laptop |
 |---|---|---|---|---|
-| Abiy | GLI_85 (runs 1–2 already done in the pilot) | 63 | about 4–5 h | about 8–10 h |
+| Yamlak | GLI_85 | 63 | about 4–5 h | about 8–10 h |
 | Kaku | CLL_SUB_111 | 62 | about 4–5 h | about 8–10 h |
-| Dame | lung | 50 | about 3.5 h | about 7 h |
-| Shmuye | Prostate_GE, then GLIOMA | 30 + 17 | about 3 h | about 6–7 h |
-| Yamlak | ALLAML, then colon | 24 + 9 | about 2–2.5 h | about 4–5 h |
+| Dame | lung, then GLIOMA | 50 + 17 = 67 | about 5 h | about 9–10 h |
+| Shmuye | Prostate_GE, then ALLAML, then colon | 30 + 24 + 9 = 63 | about 4–5 h | about 8–10 h |
+
+Everyone starts from run 1 (the pilot logs are not used).
+Run your datasets **one after the other**, never two at the same time.
 
 If your laptop has fewer than 8 threads or you cannot leave it running for that long, say so in the
 group chat **before** you start, so we can swap datasets. The two slowest methods are BPSO (uncapped
