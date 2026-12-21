@@ -1,0 +1,112 @@
+W/T/L (BA) srbpso vs Random Search          4/3/0
+W/T/L (BA) srbpso vs BPSO                   3/1/3
+W/T/L (BA) srbpso vs BGWO                   3/1/3
+W/T/L (BA) srbpso vs F-500+BPSO             0/2/5
+W/T/L (BA) srbpso vs Elastic Net            5/0/2
+W/T/L (BA) srbpso vs mRMR + 3-NN            0/1/6
+W/T/L (BA) srbpso vs mRMR-BLO (Sahu 2026)   0/2/5
+W/T/L (BA) srbpso vs Lasso-CV               2/0/5
+W/T/L (BA) srbpso vs Lasso-CV + 3-NN        0/2/5
+W/T/L (BA) srbpso vs Lasso-matched          2/0/5
+W/T/L (BA) srbpso vs Lasso-matched + 3-NN   0/2/5
+W/T/L (BA) srbpso vs Elastic Net + 3-NN     1/2/4
+Friedman across datasets all          k=13 n=7 chi2=25.15 p=1.41e-02 CD=6.896
+Friedman within dataset  colon        k=22 n=30 chi2=343.98 p=3.26e-60 CD=6.024
+Friedman within dataset  ALLAML       k=22 n=30 chi2=486.95 p=7.83e-90 CD=6.024
+Friedman within dataset  GLIOMA       k=22 n=30 chi2=337.11 p=8.36e-59 CD=6.024
+Friedman within dataset  lung         k=22 n=30 chi2=413.48 p=1.50e-74 CD=6.024
+Friedman within dataset  Prostate_GE  k=22 n=30 chi2=466.22 p=1.65e-85 CD=6.024
+Friedman within dataset  GLI_85       k=22 n=30 chi2=270.09 p=3.69e-45 CD=6.024
+Friedman within dataset  CLL_SUB_111  k=22 n=30 chi2=514.55 p=1.34e-95 CD=6.024
+colon        Random Search          acc 0.7245+/-0.0563  |s|   26.2  F 0.1144  gap 10.02pp  p_holm <0.001  (n=30)
+colon        BPSO                   acc 0.7495+/-0.0336  |s|  969.3  F 0.1752  gap 16.11pp  p_holm 0.022  (n=30)
+colon        BGWO                   acc 0.7677+/-0.0371  |s|  207.6  F 0.0757  gap 6.15pp  p_holm 0.975  (n=30)
+colon        F-500+BPSO             acc 0.8235+/-0.0288  |s|  227.8  F 0.0655  gap 5.14pp  p_holm <0.001  (n=30)
+colon        Elastic Net            acc 0.8403+/-0.0214  |s|   37.7  F --  gap --pp  p_holm <0.001  (n=30)
+colon        mRMR + 3-NN            acc 0.8251+/-0.0300  |s|   28.7  F --  gap --pp  p_holm <0.001  (n=30)
+colon        mRMR-BLO (Sahu 2026)   acc 0.8064+/-0.0319  |s|   20.0  F 0.0255  gap 1.13pp  p_holm <0.001  (n=30)
+colon        Lasso-CV               acc 0.8032+/-0.0325  |s|   22.9  F --  gap --pp  p_holm <0.001  (n=30)
+colon        Lasso-CV + 3-NN        acc 0.8212+/-0.0319  |s|   22.9  F --  gap --pp  p_holm <0.001  (n=30)
+colon        Lasso-matched          acc 0.8156+/-0.0313  |s|   15.8  F --  gap --pp  p_holm <0.001  (n=30)
+colon        Lasso-matched + 3-NN   acc 0.8354+/-0.0364  |s|   15.8  F --  gap --pp  p_holm <0.001  (n=30)
+colon        Elastic Net + 3-NN     acc 0.8505+/-0.0224  |s|   37.7  F --  gap --pp  p_holm <0.001  (n=30)
+colon        SR-BPSO                acc 0.7715+/-0.0410  |s|   16.8  F 0.0144  gap 0.02pp  p_holm --  (n=30)
+ALLAML       Random Search          acc 0.8269+/-0.0377  |s|   27.2  F 0.0800  gap 8.00pp  p_holm <0.001  (n=30)
+ALLAML       BPSO                   acc 0.8523+/-0.0217  |s| 3467.6  F 0.1366  gap 13.66pp  p_holm <0.001  (n=30)
+ALLAML       BGWO                   acc 0.8609+/-0.0208  |s|  877.5  F 0.0497  gap 4.97pp  p_holm <0.001  (n=30)
+ALLAML       F-500+BPSO             acc 0.9659+/-0.0154  |s|  195.2  F 0.0077  gap 0.77pp  p_holm <0.001  (n=30)
+ALLAML       Elastic Net            acc 0.8499+/-0.0245  |s|   43.2  F --  gap --pp  p_holm <0.001  (n=30)
+ALLAML       mRMR + 3-NN            acc 0.9525+/-0.0183  |s|   23.1  F --  gap --pp  p_holm <0.001  (n=30)
+ALLAML       mRMR-BLO (Sahu 2026)   acc 0.9318+/-0.0210  |s|   11.3  F 0.0000  gap 0.00pp  p_holm <0.001  (n=30)
+ALLAML       Lasso-CV               acc 0.9461+/-0.0202  |s|   25.3  F --  gap --pp  p_holm <0.001  (n=30)
+ALLAML       Lasso-CV + 3-NN        acc 0.9400+/-0.0184  |s|   25.3  F --  gap --pp  p_holm <0.001  (n=30)
+ALLAML       Lasso-matched          acc 0.9207+/-0.0239  |s|    6.8  F --  gap --pp  p_holm 0.003  (n=30)
+ALLAML       Lasso-matched + 3-NN   acc 0.9222+/-0.0190  |s|    6.8  F --  gap --pp  p_holm <0.001  (n=30)
+ALLAML       Elastic Net + 3-NN     acc 0.9632+/-0.0101  |s|   43.2  F --  gap --pp  p_holm <0.001  (n=30)
+ALLAML       SR-BPSO                acc 0.8981+/-0.0287  |s|    7.5  F 0.0032  gap 0.32pp  p_holm --  (n=30)
+GLIOMA       Random Search          acc 0.7160+/-0.0488  |s|   33.4  F 0.1148  gap 9.11pp  p_holm 1.000  (n=30)
+GLIOMA       BPSO                   acc 0.7840+/-0.0304  |s| 2119.7  F 0.1378  gap 11.41pp  p_holm <0.001  (n=30)
+GLIOMA       BGWO                   acc 0.7687+/-0.0445  |s|  448.7  F 0.0883  gap 6.46pp  p_holm <0.001  (n=30)
+GLIOMA       F-500+BPSO             acc 0.7327+/-0.0418  |s|  226.2  F 0.0480  gap 2.43pp  p_holm 0.534  (n=30)
+GLIOMA       Elastic Net            acc 0.5807+/-0.0516  |s|   34.0  F --  gap --pp  p_holm <0.001  (n=30)
+GLIOMA       mRMR + 3-NN            acc 0.7233+/-0.0613  |s|   32.3  F --  gap --pp  p_holm 1.000  (n=30)
+GLIOMA       mRMR-BLO (Sahu 2026)   acc 0.6940+/-0.0430  |s|   19.5  F 0.0256  gap 0.19pp  p_holm 0.534  (n=30)
+GLIOMA       Lasso-CV               acc 0.6560+/-0.0468  |s|   38.2  F --  gap --pp  p_holm <0.001  (n=30)
+GLIOMA       Lasso-CV + 3-NN        acc 0.7560+/-0.0380  |s|   38.2  F --  gap --pp  p_holm 0.009  (n=30)
+GLIOMA       Lasso-matched          acc 0.6260+/-0.0467  |s|   16.6  F --  gap --pp  p_holm <0.001  (n=30)
+GLIOMA       Lasso-matched + 3-NN   acc 0.7207+/-0.0497  |s|   16.6  F --  gap --pp  p_holm 1.000  (n=30)
+GLIOMA       Elastic Net + 3-NN     acc 0.7393+/-0.0564  |s|   34.0  F --  gap --pp  p_holm 0.343  (n=30)
+GLIOMA       SR-BPSO                acc 0.7140+/-0.0470  |s|   19.7  F 0.0321  gap 0.84pp  p_holm --  (n=30)
+lung         Random Search          acc 0.9176+/-0.0123  |s|   42.1  F 0.0627  gap 5.56pp  p_holm 0.002  (n=30)
+lung         BPSO                   acc 0.9592+/-0.0070  |s| 1591.2  F 0.0478  gap 4.07pp  p_holm <0.001  (n=30)
+lung         BGWO                   acc 0.9511+/-0.0068  |s|  332.5  F 0.0248  gap 1.77pp  p_holm <0.001  (n=30)
+lung         F-500+BPSO             acc 0.9542+/-0.0062  |s|  226.4  F 0.0277  gap 2.06pp  p_holm <0.001  (n=30)
+lung         Elastic Net            acc 0.7076+/-0.0122  |s|   14.3  F --  gap --pp  p_holm <0.001  (n=30)
+lung         mRMR + 3-NN            acc 0.9462+/-0.0083  |s|   38.0  F --  gap --pp  p_holm <0.001  (n=30)
+lung         mRMR-BLO (Sahu 2026)   acc 0.9334+/-0.0102  |s|   22.9  F 0.0088  gap 0.17pp  p_holm 0.221  (n=30)
+lung         Lasso-CV               acc 0.9365+/-0.0094  |s|   44.2  F --  gap --pp  p_holm 0.019  (n=30)
+lung         Lasso-CV + 3-NN        acc 0.9540+/-0.0091  |s|   44.2  F --  gap --pp  p_holm <0.001  (n=30)
+lung         Lasso-matched          acc 0.9101+/-0.0108  |s|   25.6  F --  gap --pp  p_holm <0.001  (n=30)
+lung         Lasso-matched + 3-NN   acc 0.9438+/-0.0100  |s|   25.6  F --  gap --pp  p_holm <0.001  (n=30)
+lung         Elastic Net + 3-NN     acc 0.7661+/-0.0391  |s|   14.3  F --  gap --pp  p_holm <0.001  (n=30)
+lung         SR-BPSO                acc 0.9304+/-0.0104  |s|   28.3  F 0.0092  gap 0.21pp  p_holm --  (n=30)
+Prostate_GE  Random Search          acc 0.8220+/-0.0368  |s|   24.2  F 0.0937  gap 7.90pp  p_holm <0.001  (n=30)
+Prostate_GE  BPSO                   acc 0.8251+/-0.0319  |s| 2930.2  F 0.1186  gap 10.39pp  p_holm <0.001  (n=30)
+Prostate_GE  BGWO                   acc 0.8329+/-0.0196  |s|  819.0  F 0.0616  gap 4.69pp  p_holm <0.001  (n=30)
+Prostate_GE  F-500+BPSO             acc 0.8994+/-0.0138  |s|  221.8  F 0.0497  gap 3.51pp  p_holm <0.001  (n=30)
+Prostate_GE  Elastic Net            acc 0.9283+/-0.0084  |s|   25.9  F --  gap --pp  p_holm <0.001  (n=30)
+Prostate_GE  mRMR + 3-NN            acc 0.9233+/-0.0150  |s|   25.4  F --  gap --pp  p_holm <0.001  (n=30)
+Prostate_GE  mRMR-BLO (Sahu 2026)   acc 0.9079+/-0.0204  |s|   17.5  F 0.0147  gap 0.00pp  p_holm <0.001  (n=30)
+Prostate_GE  Lasso-CV               acc 0.9179+/-0.0173  |s|   16.8  F --  gap --pp  p_holm <0.001  (n=30)
+Prostate_GE  Lasso-CV + 3-NN        acc 0.9079+/-0.0188  |s|   16.8  F --  gap --pp  p_holm <0.001  (n=30)
+Prostate_GE  Lasso-matched          acc 0.9243+/-0.0122  |s|    9.5  F --  gap --pp  p_holm <0.001  (n=30)
+Prostate_GE  Lasso-matched + 3-NN   acc 0.9139+/-0.0158  |s|    9.5  F --  gap --pp  p_holm <0.001  (n=30)
+Prostate_GE  Elastic Net + 3-NN     acc 0.9223+/-0.0104  |s|   25.9  F --  gap --pp  p_holm <0.001  (n=30)
+Prostate_GE  SR-BPSO                acc 0.8699+/-0.0280  |s|   10.2  F 0.0220  gap 0.73pp  p_holm --  (n=30)
+GLI_85       Random Search          acc 0.8012+/-0.0425  |s|   36.8  F 0.0932  gap 9.22pp  p_holm 0.102  (n=30)
+GLI_85       BPSO                   acc 0.8588+/-0.0241  |s| 10955.8  F 0.1326  gap 13.16pp  p_holm <0.001  (n=30)
+GLI_85       BGWO                   acc 0.8588+/-0.0227  |s| 3010.1  F 0.0886  gap 8.75pp  p_holm <0.001  (n=30)
+GLI_85       F-500+BPSO             acc 0.8859+/-0.0203  |s|  212.2  F 0.0433  gap 4.22pp  p_holm <0.001  (n=30)
+GLI_85       Elastic Net            acc 0.7624+/-0.0339  |s|   25.7  F --  gap --pp  p_holm <0.001  (n=30)
+GLI_85       mRMR + 3-NN            acc 0.8722+/-0.0190  |s|   30.5  F --  gap --pp  p_holm <0.001  (n=30)
+GLI_85       mRMR-BLO (Sahu 2026)   acc 0.8584+/-0.0314  |s|   16.7  F 0.0011  gap 0.00pp  p_holm <0.001  (n=30)
+GLI_85       Lasso-CV               acc 0.8361+/-0.0285  |s|   24.4  F --  gap --pp  p_holm 0.102  (n=30)
+GLI_85       Lasso-CV + 3-NN        acc 0.8510+/-0.0254  |s|   24.4  F --  gap --pp  p_holm <0.001  (n=30)
+GLI_85       Lasso-matched          acc 0.8420+/-0.0231  |s|   16.7  F --  gap --pp  p_holm 0.017  (n=30)
+GLI_85       Lasso-matched + 3-NN   acc 0.8557+/-0.0207  |s|   16.7  F --  gap --pp  p_holm <0.001  (n=30)
+GLI_85       Elastic Net + 3-NN     acc 0.8271+/-0.0343  |s|   25.7  F --  gap --pp  p_holm 0.546  (n=30)
+GLI_85       SR-BPSO                acc 0.8204+/-0.0218  |s|   18.0  F 0.0167  gap 1.56pp  p_holm --  (n=30)
+CLL_SUB_111  Random Search          acc 0.5801+/-0.0298  |s|   30.4  F 0.2189  gap 16.35pp  p_holm <0.001  (n=30)
+CLL_SUB_111  BPSO                   acc 0.5702+/-0.0283  |s| 5639.2  F 0.2860  gap 23.06pp  p_holm <0.001  (n=30)
+CLL_SUB_111  BGWO                   acc 0.5811+/-0.0393  |s| 2210.1  F 0.1895  gap 13.41pp  p_holm <0.001  (n=30)
+CLL_SUB_111  F-500+BPSO             acc 0.6201+/-0.0371  |s|  245.1  F 0.1671  gap 11.17pp  p_holm 0.636  (n=30)
+CLL_SUB_111  Elastic Net            acc 0.6817+/-0.0366  |s|   37.9  F --  gap --pp  p_holm <0.001  (n=30)
+CLL_SUB_111  mRMR + 3-NN            acc 0.7587+/-0.0299  |s|   32.8  F --  gap --pp  p_holm <0.001  (n=30)
+CLL_SUB_111  mRMR-BLO (Sahu 2026)   acc 0.7468+/-0.0381  |s|   23.6  F 0.0554  gap 0.00pp  p_holm <0.001  (n=30)
+CLL_SUB_111  Lasso-CV               acc 0.8129+/-0.0203  |s|   38.1  F --  gap --pp  p_holm <0.001  (n=30)
+CLL_SUB_111  Lasso-CV + 3-NN        acc 0.7876+/-0.0278  |s|   38.1  F --  gap --pp  p_holm <0.001  (n=30)
+CLL_SUB_111  Lasso-matched          acc 0.7970+/-0.0220  |s|   22.3  F --  gap --pp  p_holm <0.001  (n=30)
+CLL_SUB_111  Lasso-matched + 3-NN   acc 0.7758+/-0.0241  |s|   22.3  F --  gap --pp  p_holm <0.001  (n=30)
+CLL_SUB_111  Elastic Net + 3-NN     acc 0.7806+/-0.0343  |s|   37.9  F --  gap --pp  p_holm <0.001  (n=30)
+CLL_SUB_111  SR-BPSO                acc 0.6267+/-0.0322  |s|   25.7  F 0.0856  gap 3.02pp  p_holm --  (n=30)
+tables written to results/tables_v2

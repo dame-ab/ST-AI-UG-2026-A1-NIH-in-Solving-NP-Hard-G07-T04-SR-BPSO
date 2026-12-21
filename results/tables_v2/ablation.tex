@@ -1,0 +1,75 @@
+\begin{tabular}{llccccc}
+\toprule
+Dataset & Variant & $F$ mean $\pm$ std & $\Delta F$ (pp) & Acc. mean & $\lVert\mathbf{s}\rVert_0$ & $p_F$ (Holm) \\
+\midrule
+colon & SR-BPSO & 0.0144 $\pm$ 0.0072 & ref. & 0.7715 & 16.8 & ref. \\
+ & H1: + GA uniform crossover & 0.0104 $\pm$ 0.0058 & -0.40 & 0.7921 & 19.2 & 0.146 \\
+ & H2: + SSA leader chain & 0.0194 $\pm$ 0.0073 & +0.50 & 0.7825 & 21.6 & 0.037 \\
+ & V1: w/o relevance seeding & 0.0209 $\pm$ 0.0075 & +0.65 & 0.7585 & 16.7 & 0.015 \\
+ & V2: w/o time-varying transfer & 0.0182 $\pm$ 0.0066 & +0.38 & 0.7749 & 20.3 & 0.104 \\
+ & V3: w/o sparsity repair & 0.0141 $\pm$ 0.0071 & -0.03 & 0.7736 & 16.9 & 1.000 \\
+ & V4: w/o redundancy phase & 0.0140 $\pm$ 0.0072 & -0.04 & 0.7709 & 16.8 & 0.942 \\
+ & V5: w/o stagnation mutation & 0.0148 $\pm$ 0.0051 & +0.04 & 0.7740 & 17.0 & 1.000 \\
+ & V6: w/o relevance-biased flips & 0.0232 $\pm$ 0.0079 & +0.88 & 0.7663 & 25.0 & $<0.001$ \\
+\midrule
+ALLAML & SR-BPSO & 0.0032 $\pm$ 0.0035 & ref. & 0.8981 & 7.5 & ref. \\
+ & H1: + GA uniform crossover & 0.0018 $\pm$ 0.0028 & -0.14 & 0.9023 & 8.1 & 0.707 \\
+ & H2: + SSA leader chain & 0.0028 $\pm$ 0.0037 & -0.04 & 0.8919 & 10.0 & 1.000 \\
+ & V1: w/o relevance seeding & 0.0042 $\pm$ 0.0043 & +0.09 & 0.8490 & 11.2 & 0.759 \\
+ & V2: w/o time-varying transfer & 0.0035 $\pm$ 0.0032 & +0.02 & 0.8943 & 9.2 & 0.541 \\
+ & V3: w/o sparsity repair & 0.0032 $\pm$ 0.0035 & -0.00 & 0.8958 & 7.5 & 1.000 \\
+ & V4: w/o redundancy phase & 0.0034 $\pm$ 0.0035 & +0.02 & 0.8977 & 7.4 & 1.000 \\
+ & V5: w/o stagnation mutation & 0.0022 $\pm$ 0.0031 & -0.10 & 0.8889 & 8.2 & 1.000 \\
+ & V6: w/o relevance-biased flips & 0.0040 $\pm$ 0.0040 & +0.08 & 0.8721 & 21.1 & 0.714 \\
+\midrule
+GLIOMA & SR-BPSO & 0.0321 $\pm$ 0.0087 & ref. & 0.7140 & 19.7 & ref. \\
+ & H1: + GA uniform crossover & 0.0279 $\pm$ 0.0084 & -0.41 & 0.7180 & 21.0 & 0.138 \\
+ & H2: + SSA leader chain & 0.0397 $\pm$ 0.0081 & +0.77 & 0.7207 & 26.6 & $<0.001$ \\
+ & V1: w/o relevance seeding & 0.0365 $\pm$ 0.0091 & +0.45 & 0.6873 & 19.5 & 0.077 \\
+ & V2: w/o time-varying transfer & 0.0391 $\pm$ 0.0104 & +0.70 & 0.7267 & 22.5 & 0.006 \\
+ & V3: w/o sparsity repair & 0.0321 $\pm$ 0.0088 & +0.01 & 0.7133 & 19.6 & 1.000 \\
+ & V4: w/o redundancy phase & 0.0327 $\pm$ 0.0084 & +0.07 & 0.7107 & 19.6 & 0.490 \\
+ & V5: w/o stagnation mutation & 0.0314 $\pm$ 0.0076 & -0.07 & 0.7140 & 19.5 & 1.000 \\
+ & V6: w/o relevance-biased flips & 0.0460 $\pm$ 0.0107 & +1.39 & 0.7260 & 25.7 & $<0.001$ \\
+\midrule
+lung & SR-BPSO & 0.0092 $\pm$ 0.0029 & ref. & 0.9304 & 28.3 & ref. \\
+ & H1: + GA uniform crossover & 0.0064 $\pm$ 0.0029 & -0.28 & 0.9385 & 30.7 & 0.009 \\
+ & H2: + SSA leader chain & 0.0099 $\pm$ 0.0027 & +0.08 & 0.9358 & 35.0 & 1.000 \\
+ & V1: w/o relevance seeding & 0.0142 $\pm$ 0.0036 & +0.50 & 0.9253 & 27.7 & $<0.001$ \\
+ & V2: w/o time-varying transfer & 0.0098 $\pm$ 0.0033 & +0.06 & 0.9381 & 32.1 & 1.000 \\
+ & V3: w/o sparsity repair & 0.0088 $\pm$ 0.0025 & -0.04 & 0.9284 & 29.0 & 1.000 \\
+ & V4: w/o redundancy phase & 0.0090 $\pm$ 0.0028 & -0.02 & 0.9297 & 28.1 & 1.000 \\
+ & V5: w/o stagnation mutation & 0.0099 $\pm$ 0.0038 & +0.08 & 0.9334 & 28.9 & 1.000 \\
+ & V6: w/o relevance-biased flips & 0.0132 $\pm$ 0.0034 & +0.40 & 0.9318 & 35.3 & $<0.001$ \\
+\midrule
+Prostate\_GE & SR-BPSO & 0.0220 $\pm$ 0.0036 & ref. & 0.8699 & 10.2 & ref. \\
+ & H1: + GA uniform crossover & 0.0198 $\pm$ 0.0038 & -0.22 & 0.8886 & 10.7 & 0.157 \\
+ & H2: + SSA leader chain & 0.0236 $\pm$ 0.0032 & +0.16 & 0.8768 & 12.1 & 0.288 \\
+ & V1: w/o relevance seeding & 0.0343 $\pm$ 0.0063 & +1.23 & 0.8276 & 11.7 & $<0.001$ \\
+ & V2: w/o time-varying transfer & 0.0227 $\pm$ 0.0034 & +0.08 & 0.8773 & 10.8 & 1.000 \\
+ & V3: w/o sparsity repair & 0.0220 $\pm$ 0.0036 & +0.00 & 0.8699 & 10.2 & 1.000 \\
+ & V4: w/o redundancy phase & 0.0220 $\pm$ 0.0036 & +0.00 & 0.8699 & 10.2 & 1.000 \\
+ & V5: w/o stagnation mutation & 0.0215 $\pm$ 0.0029 & -0.05 & 0.8710 & 10.1 & 1.000 \\
+ & V6: w/o relevance-biased flips & 0.0291 $\pm$ 0.0045 & +0.71 & 0.8518 & 22.6 & $<0.001$ \\
+\midrule
+GLI\_85 & SR-BPSO & 0.0167 $\pm$ 0.0052 & ref. & 0.8204 & 18.0 & ref. \\
+ & H1: + GA uniform crossover & 0.0115 $\pm$ 0.0049 & -0.52 & 0.8427 & 19.8 & $<0.001$ \\
+ & H2: + SSA leader chain & 0.0181 $\pm$ 0.0043 & +0.14 & 0.8263 & 23.5 & 1.000 \\
+ & V1: w/o relevance seeding & 0.0231 $\pm$ 0.0074 & +0.64 & 0.8020 & 18.4 & 0.030 \\
+ & V2: w/o time-varying transfer & 0.0200 $\pm$ 0.0061 & +0.33 & 0.8239 & 20.2 & 0.050 \\
+ & V3: w/o sparsity repair & 0.0166 $\pm$ 0.0053 & -0.01 & 0.8188 & 17.9 & 1.000 \\
+ & V4: w/o redundancy phase & 0.0167 $\pm$ 0.0053 & +0.00 & 0.8200 & 17.9 & 1.000 \\
+ & V5: w/o stagnation mutation & 0.0151 $\pm$ 0.0055 & -0.16 & 0.8208 & 17.5 & 1.000 \\
+ & V6: w/o relevance-biased flips & 0.0239 $\pm$ 0.0069 & +0.72 & 0.8216 & 30.8 & $<0.001$ \\
+\midrule
+CLL\_SUB\_111 & SR-BPSO & 0.0856 $\pm$ 0.0103 & ref. & 0.6267 & 25.7 & ref. \\
+ & H1: + GA uniform crossover & 0.0630 $\pm$ 0.0112 & -2.26 & 0.6483 & 34.8 & $<0.001$ \\
+ & H2: + SSA leader chain & 0.0921 $\pm$ 0.0097 & +0.65 & 0.6201 & 32.5 & 0.005 \\
+ & V1: w/o relevance seeding & 0.1133 $\pm$ 0.0115 & +2.77 & 0.6048 & 22.3 & $<0.001$ \\
+ & V2: w/o time-varying transfer & 0.1012 $\pm$ 0.0111 & +1.57 & 0.6212 & 26.7 & $<0.001$ \\
+ & V3: w/o sparsity repair & 0.0851 $\pm$ 0.0097 & -0.05 & 0.6274 & 25.4 & 1.000 \\
+ & V4: w/o redundancy phase & 0.0850 $\pm$ 0.0109 & -0.05 & 0.6259 & 25.4 & 0.940 \\
+ & V5: w/o stagnation mutation & 0.0860 $\pm$ 0.0099 & +0.04 & 0.6388 & 25.8 & 1.000 \\
+ & V6: w/o relevance-biased flips & 0.1052 $\pm$ 0.0123 & +1.96 & 0.6169 & 32.6 & $<0.001$ \\
+\bottomrule
+\end{tabular}

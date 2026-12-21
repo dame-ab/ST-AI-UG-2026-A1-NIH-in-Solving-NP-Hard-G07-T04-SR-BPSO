@@ -91,8 +91,11 @@ def _style(m: str):
 
 
 def _label(m: str) -> str:
-    """Display label of a method from the registry, or the raw name."""
-    return METHODS[m].label if m in METHODS else m
+    """Display label of a method from the registry or the expanded Lasso / Elastic Net rows."""
+    from analysis.logs import ENET_ROWS, LASSO_ROWS
+    if m in METHODS:
+        return METHODS[m].label
+    return LASSO_ROWS.get(m) or ENET_ROWS.get(m, (m,))[0]
 
 
 def _grid(n: int):

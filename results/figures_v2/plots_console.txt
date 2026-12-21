@@ -1,0 +1,8 @@
+wrote results/figures_v2/convergence.svg
+wrote results/figures_v2/convergence_size.svg
+wrote results/figures_v2/ablation_convergence.svg
+wrote results/figures_v2/box_accuracy.svg
+wrote results/figures_v2/box_size.svg
+wrote results/figures_v2/box_bacc.svg
+wrote results/figures_v2/box_stability.svg
+wrote results/figures_v2/cd_bacc.svg

@@ -206,6 +206,8 @@ def ablation_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
         row = {"dataset": dataset, "method": m, "label": next(iter(v.values()))["label"], "runs": len(v)}
         row["F_mean"], row["F_std"], row["F_best"] = _stats(list(F.values()), "min")
         row["acc_mean"], row["acc_std"], _ = _stats([r["acc"] for r in v.values()], "max")
+        row["bacc_mean"], row["bacc_std"], _ = _stats([r.get("bacc", math.nan) for r in v.values()], "max")
+        row["stab_mean"], _, _ = _stats([r.get("stab", math.nan) for r in v.values()], "max")
         row["size_mean"], _, _ = _stats([r["size"] for r in v.values()], "min")
         row["time_mean"], _, _ = _stats([r["time"] for r in v.values()], "min")
         row["dF_pp"] = (row["F_mean"] - fmean) * 100 if m != ref else 0.0
@@ -214,8 +216,10 @@ def ablation_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
             row["p_F"], row["n_pairs"], row["dmed_F"] = paired_wilcoxon(fF, F)
             row["p_acc"], _, _ = paired_wilcoxon({q: r["acc"] for q, r in full.items()},
                                                  {q: r["acc"] for q, r in v.items()})
+            row["p_bacc"], _, row["dmed_bacc"] = paired_wilcoxon({q: r.get("bacc", math.nan) for q, r in full.items()},
+                                                                 {q: r.get("bacc", math.nan) for q, r in v.items()})
         out.append(row)
-    for key in ("p_F", "p_acc"):
+    for key in ("p_F", "p_acc", "p_bacc"):
         adj = holm([r.get(key, math.nan) for r in out])
         for r, a in zip(out, adj):
             r[key + "_holm"] = a
@@ -299,6 +303,37 @@ def ablation_tex(all_rows: list[dict], ref: str) -> str:
     return "\n".join(lines) + "\n"
 
 
+SPARSITY_ROWS = [("bpso_unrepaired", "Unrepaired BPSO (no size pressure)"),
+                 ("bpso", "Soft-penalty BPSO"), ("f500_bpso", "Filter-first BPSO (F-500)")]
+
+
+def sparsity_rows(rows: dict, dataset: str, ref: str, alpha: float = 0.99) -> list[dict]:
+    """4-row sparsity ablation (D11): how sparsity is enforced, each row against the hard-repaired
+    reference (Wilcoxon + Holm on BA). F of the alpha = 1 row is re-scored at the common alpha from
+    its logged inner error and size, so all four F values are on one scale."""
+    if ref not in rows:
+        return []
+    out = []
+    for m, label in SPARSITY_ROWS + [(ref, "Hard-repaired SR-BPSO (ours)")]:
+        if m not in rows:
+            continue
+        v = rows[m]
+        row = {"dataset": dataset, "method": m, "label": label, "runs": len(v)}
+        row["bacc_mean"], row["bacc_std"], _ = _stats([r["bacc"] for r in v.values()], "max")
+        row["size_mean"], row["size_std"], _ = _stats([r["size"] for r in v.values()], "min")
+        row["stab_mean"], _, _ = _stats([r["stab"] for r in v.values()], "max")
+        row["F_mean"], row["F_std"], _ = _stats([r.get("F_common", r["fitness"]) for r in v.values()], "min")
+        row["time_mean"], _, _ = _stats([r["time"] for r in v.values()], "min")
+        if m != ref:
+            row["p_bacc"], _, row["dmed_bacc"] = paired_wilcoxon({q: r["bacc"] for q, r in rows[ref].items()},
+                                                                 {q: r["bacc"] for q, r in v.items()})
+        out.append(row)
+    adj = holm([r.get("p_bacc", math.nan) for r in out])
+    for r, a in zip(out, adj):
+        r["p_bacc_holm"] = a
+    return out
+
+
 def wtl_table(comp: list[dict], ref: str, metric: str = "bacc") -> list[dict]:
     """One row per compared method: its win/tie/loss symbol on every dataset and the totals.
 
@@ -378,10 +413,18 @@ def main(argv=None) -> int:
     args = ap.parse_args(argv)
 
     logs = load_logs(args.log_dir)
+    # re-score unrepaired BPSO (alpha = 1) at the common alpha, for the sparsity table
+    for (d, m), runs in logs.items():
+        if m == "bpso_unrepaired":
+            for log in runs.values():
+                N = log.get("n_genes")
+                for fr in log["folds"]:
+                    if N and "inner_cv_error" in fr:
+                        fr["F_common"] = 0.99 * fr["inner_cv_error"] + 0.01 * fr["n_selected"] / N
     if args.recompute_v1_bacc:
         from analysis.recompute_v1 import add_v1_bacc
         print(f"recomputed balanced accuracy for {add_v1_bacc(logs)} folds (every one matched its logged accuracy)")
-    per_run, comp, abl = [], [], []
+    per_run, comp, abl, spars = [], [], [], []
     for d in args.datasets:
         rows = per_run_values(logs, d, args.ref)
         if not rows:
@@ -393,6 +436,10 @@ def main(argv=None) -> int:
                                                                    "stab", "kun", "jac")}})
         comp += comparison_rows(rows, d, args.ref)
         abl += ablation_rows(rows, d, args.ref)
+        for q, r in rows.get("bpso_unrepaired", {}).items():
+            vals = [fr["F_common"] for fr in logs[(d, "bpso_unrepaired")][q]["folds"] if "F_common" in fr]
+            r["F_common"] = float(np.mean(vals)) if vals else math.nan
+        spars += sparsity_rows(rows, d, args.ref)
 
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
@@ -410,6 +457,8 @@ def main(argv=None) -> int:
                                      encoding="utf-8")
         for r in wtl:
             print(f"W/T/L (BA) {args.ref} vs {r['label']:22s} {r['W/T/L']}")
+    if spars:
+        write_csv(out / "sparsity_ablation.csv", spars)
     fr = friedman_rows(comp, per_run)
     if fr:
         write_csv(out / "friedman.csv", fr)

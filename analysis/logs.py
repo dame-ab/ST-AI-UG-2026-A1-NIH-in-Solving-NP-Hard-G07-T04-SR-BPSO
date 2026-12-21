@@ -65,12 +65,27 @@ def _stability(log: dict, key: str = "selected") -> dict:
     return {"stab": nogueira(subsets, D), "kun": kun, "jac": jaccard(subsets)}
 
 
+def _machine(log: dict) -> tuple:
+    e = log.get("environment", {})
+    return (e.get("cpu_count"), e.get("platform"))
+
+
+def _main_machine(logs, dataset: str):
+    """The laptop that produced most runs of ``dataset``. Run times are compared only over runs
+    from that laptop (results do not depend on the machine; times do)."""
+    from collections import Counter
+    c = Counter(_machine(log) for (d, _), runs in logs.items() if d == dataset for log in runs.values())
+    return c.most_common(1)[0][0] if c else None
+
+
 def per_run_values(logs, dataset: str, ref: str | None) -> dict[str, dict[int, dict]]:
     """{row_name: {q: {"acc", "bacc", "size", "fitness", "time", "stab", "kun", "jac", "label",
     "kind"}}} for one dataset. ``stab`` is Nogueira's stability, ``kun`` Kuncheva (equal sizes
     only), ``jac`` Jaccard, all over the outer folds of the run; ``bacc`` is balanced accuracy."""
     rows: dict[str, dict[int, dict]] = {}
     ref_logs = logs.get((dataset, ref), {}) if ref else {}
+    main = _main_machine(logs, dataset)
+    tm = lambda log: _fold_mean(log, "time_s") if _machine(log) == main else np.nan   # noqa: E731
     for (d, m), runs in logs.items():
         if d != dataset:
             continue
@@ -78,7 +93,7 @@ def per_run_values(logs, dataset: str, ref: str | None) -> dict[str, dict[int, d
             for name, (label, acc_key, bacc_key) in ENET_ROWS.items():
                 rows[name] = {q: {"acc": _fold_mean(log, acc_key), "bacc": _fold_mean(log, bacc_key),
                                   "size": _fold_mean(log, "n_selected"), "fitness": np.nan,
-                                  "time": _fold_mean(log, "time_s"), "label": label, "kind": "selector",
+                                  "time": tm(log), "label": label, "kind": "selector",
                                   **_stability(log)} for q, log in runs.items()}
             continue
         if m == "lasso":
@@ -109,13 +124,13 @@ def per_run_values(logs, dataset: str, ref: str | None) -> dict[str, dict[int, d
                         size = _fold_mean(log, "n_selected")
                         stab = _stability(log)
                     vals[q] = {"acc": acc, "bacc": bacc, "size": size, "fitness": np.nan,
-                               "time": _fold_mean(log, "time_s"), "label": label, "kind": "selector", **stab}
+                               "time": tm(log), "label": label, "kind": "selector", **stab}
                 if vals:
                     rows[name] = vals
             continue
         rows[m] = {q: {"acc": _fold_mean(log, "test_acc"), "bacc": _fold_mean(log, "test_bacc"),
                        "size": _fold_mean(log, "n_selected"),
-                       "fitness": _fold_mean(log, "fitness"), "time": _fold_mean(log, "time_s"),
+                       "fitness": _fold_mean(log, "fitness"), "time": tm(log),
                        "label": log["label"], "kind": log["kind"], **_stability(log)}
                    for q, log in runs.items()}
     return rows
