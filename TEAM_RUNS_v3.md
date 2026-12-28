@@ -25,7 +25,7 @@ Times marked "estimate" were calculated, not measured. Section 11 shows how.
 | Shmuye | lung, ALLAML, colon, GLIOMA | 3 | 1 h | 21 h | 15 h | 3 h |
 
 * "Total" includes wave 1. It does not include setup or breaks.
-* **Abiy:** the 16-thread i5-12500H Linux laptop. It has the slowest dataset, SMK_CAN_187. Its speed is assumed, not measured, and its RAM must be confirmed.
+* **Abiy:** Intel Core i5-12500H (12 cores, 16 threads), 16 GB RAM, Linux. It has the slowest dataset, SMK_CAN_187. Its speed is assumed, not measured.
 * **Yamlak:** a 12-thread Windows 11 laptop. It may be the strongest one, but the speed we can derive from the v2 logs does not show that. **The speed test decides** (swap rule 1). TCGA_UCEC needs the most memory per process.
 * **Dame:** Intel Core i7-1165G7 (4 cores, 8 threads), 19.7 GiB RAM, Windows 11 Pro. Use `--jobs 7` and the Windows commands. The speed is not measured yet: the short times assume speed 4, the long times speed 3.
 
