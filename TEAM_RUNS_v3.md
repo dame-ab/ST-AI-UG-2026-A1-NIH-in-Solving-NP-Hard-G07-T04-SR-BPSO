@@ -7,35 +7,35 @@ Times marked "estimate" were calculated, not measured. Section 11 shows how.
 
 ## 1. Summary
 
-1. Everyone agrees on the two points of **section 10**. Kaku then posts the go message with the commit.
-2. Everyone does the setup (section 3) and posts the CPU, RAM and speed score.
+1. The group settles the two points of **section 10**. Kaku pushes the branch and posts its commit.
+2. Everyone does the setup (section 3) and posts the CPU, RAM and speed score. The group applies the swap rule below. Kaku posts the **go message**.
 3. **Kaku runs the pilot** (about 10 minutes) and posts one word: GO-A, GO-B or NO-GO.
 4. **Everyone else starts wave 1 at the same time.** Wave 1 does not depend on the pilot.
 5. When wave 1 is done and the word is posted, everyone starts wave 2.
 6. Everyone sends the logs back (section 7).
 
-**Split A: use this if Dame's laptop has at least 8 threads and 12 GiB RAM.** Hours are estimates of the wall time.
+**Who runs what.** Hours are estimates of the wall time. They assume that no swap (below) is needed.
 
-| Member | Datasets, in this order | `--jobs` | Wave 1 (start now) | Total if GO-A | Total if GO-B | Total if NO-GO |
+| Member | Datasets | `--jobs` | Wave 1 (start now) | Total if GO-A | Total if GO-B | Total if NO-GO |
 |---|---|--:|--:|--:|--:|--:|
-| Yamlak | SMK_CAN_187, then ALLAML and GLIOMA | 11 (with 16 GiB) | 1–2 h | 22–34 h | 7–10 h | 4–6 h |
-| Dame | TCGA_UCEC, TCGA_STAD, Prostate_GE | 9 (with 16 GiB) | 11–15 h | 18–24 h | 17–23 h | 12–16 h |
-| Kaku | **pilot**, then Carcinom, GLI_85, CLL_SUB_111, colon | 7 | 4 h | 25 h | 12 h | 7 h |
-| Shmuye | TOX_171, lung | 3 | 3 h | 26 h | 14 h | 6 h |
-
-**Split B: use this if Dame's laptop is smaller or not available.** Dame then runs nothing.
-
-| Member | Datasets, in this order | `--jobs` | Wave 1 (start now) | Total if GO-A | Total if GO-B | Total if NO-GO |
-|---|---|--:|--:|--:|--:|--:|
-| Yamlak | TCGA_UCEC, then SMK_CAN_187 | 9 (with 16 GiB) | 9–14 h | 30–46 h | 15–23 h | 11–17 h |
-| Kaku | **pilot**, then TCGA_STAD, Carcinom, GLI_85, CLL_SUB_111, colon | 7 | 11 h | 34 h | 21 h | 13 h |
-| Shmuye | TOX_171, lung, Prostate_GE, ALLAML, GLIOMA | 3 | 3–4 h | 39 h | 24 h | 8 h |
+| Abiy | SMK_CAN_187, CLL_SUB_111, Prostate_GE | 15 (with 16 GiB) | 1–2 h | 22–29 h | 6–8 h | 4–5 h |
+| Yamlak | TCGA_UCEC | 9 (with 16 GiB) | 8–12 h | 11–17 h | 11–17 h | 8–12 h |
+| Dame | TCGA_STAD, TOX_171 | 7 (with 8 threads) | 8–11 h | 17–23 h | 14–18 h | 9–12 h |
+| Kaku | **pilot**, then Carcinom, GLI_85 | 7 | 4 h | 19 h | 9 h | 6 h |
+| Shmuye | lung, ALLAML, colon, GLIOMA | 3 | 1 h | 21 h | 15 h | 3 h |
 
 * "Total" includes wave 1. It does not include setup or breaks.
-* **Dame's laptop:** a 16-thread i5-12500H Linux laptop made runs 1–2 of campaign v2. It is probably Dame's, but this is not confirmed. The short times of Dame assume that laptop; the long times assume an 8-thread one.
-* **Yamlak's laptop:** the CPU name and RAM are not confirmed. The long times use the speed we can derive from the v2 logs. The short times assume that the laptop is 50% faster than that.
-* **Abiy:** we have no laptop information. If Abiy has a laptop with at least 8 threads and 8 GiB RAM, Abiy takes **CLL_SUB_111, lung, ALLAML and GLIOMA** (about 14 hours after GO-A on a laptop like Kaku's). The others then leave these four out. Decide this **before** the go message.
-* The split is fixed by the go message. After that, one dataset stays on one laptop. Only a dataset that nobody has started may still move.
+* **Abiy:** the 16-thread i5-12500H Linux laptop. It has the slowest dataset, SMK_CAN_187. Its speed is assumed, not measured, and its RAM must be confirmed.
+* **Yamlak:** a 12-thread Windows 11 laptop. It may be the strongest one, but the speed we can derive from the v2 logs does not show that. **The speed test decides** (swap rule 1). TCGA_UCEC needs the most memory per process.
+* **Dame:** nothing is known about this laptop yet. The short times assume an 8-thread laptop with speed 4, the long times speed 3.
+
+**Swap rule. Decide it once, before the go message.** Use the speed score from 3.4 and `ram_gib` from 3.3. Check the three lines in this order:
+
+1. **Yamlak has a higher speed score than Abiy, and at least 11 GiB RAM:** Yamlak and Abiy exchange their complete shares.
+2. **If line 1 does not apply, and Yamlak has less than 11 GiB RAM or a score below 3.0:** Yamlak and Kaku exchange TCGA_UCEC and Carcinom.
+3. **Dame has less than 11 GiB RAM or a score below 3.0:** Dame gives TCGA_STAD to the member with SMK_CAN_187, and gets CLL_SUB_111 and Prostate_GE from that member.
+
+If a laptop is missing completely, or a new owner of a TCGA dataset has less than 11 GiB RAM, stop and ask. After a swap, calculate `--jobs` again (2.1). The go message names the final datasets of every member. After it, one dataset stays on one laptop, and only a dataset that nobody has started may still move.
 
 ## 2. Check your laptop, and rules that protect the results
 
@@ -62,9 +62,9 @@ You need **5 GB of free disk space**.
 `--jobs` is the number of runs that work at the same time. Take the **smaller** of these two numbers:
 
 * threads minus 1;
-* (RAM in GiB − 4) divided by the memory per process, rounded down. Memory per process: **1.3** for a share with a TCGA dataset, **0.75** with SMK_CAN_187, **0.5** for all others.
+* (RAM in GiB − 4) divided by the memory per process, rounded down. Memory per process: **1.3** for a share with TCGA_UCEC, **1.0** with TCGA_STAD, **0.75** with SMK_CAN_187, **0.5** for all others. If a share has several of them, use the largest number.
 
-Example: 16 GiB with SMK_CAN_187 gives (16 − 4) / 0.75 = 16. With 12 threads the limit is 11, so use 11.
+Example: 16 GiB with TCGA_UCEC gives (16 − 4) / 1.3 = 9.2. With 12 threads the other limit is 11, so use 9. Laptops often show a little less RAM than they were sold with. Use the number that is shown.
 `--jobs` never changes a result. It changes only speed and memory.
 
 ### 2.2 Rules
@@ -77,7 +77,7 @@ Example: 16 GiB with SMK_CAN_187 gives (16 − 4) / 0.75 = 16. With 12 threads t
 6. **Never look for scores before the end.** The console log contains them (`acc=`). Do not open it. Use the progress commands.
 7. **Never decide anything from a score.** Do not stop, repeat or drop a run because of its result.
 8. **Never touch** `results/logs/`, `results/logs_v2/` or any other old result.
-9. **One dataset, one laptop.** Never split a dataset between two laptops.
+9. **One dataset, one laptop.** Never split a dataset between two laptops. The pilot is separate: its runs 31–35 stay on Kaku's laptop.
 10. **Run only one run command at a time** on a laptop.
 11. **Never use** `--overwrite` or `--allow-dirty`.
 
@@ -99,7 +99,7 @@ python -m pip install -r requirements.txt
 python -m common.data
 ```
 
-`git rev-parse HEAD` must print the commit of the go message.
+`git rev-parse HEAD` must print the commit that Kaku posted.
 
 If `python3.14` is not found on Ubuntu 24.04:
 
@@ -136,7 +136,7 @@ python -m pip install -r requirements.txt
 python -m common.data
 ```
 
-`git rev-parse HEAD` must print the commit of the go message. `python --version` must print 3.14. The `$env:` lines are needed in **every** new PowerShell window.
+`git rev-parse HEAD` must print the commit that Kaku posted. `python --version` must print 3.14. The `$env:` lines are needed in **every** new PowerShell window.
 
 **Power:** plug the laptop in. Then switch off sleep, hibernation and lid-close while it is plugged in:
 
@@ -207,10 +207,10 @@ python -u -m experiments.run --methods srbpso srbpso_ip srbpso_ipx srbpso_ipx_ct
 python -c "import json,pathlib,sys; t=[json.loads(p.read_text())['summary']['time_s'] for p in pathlib.Path(sys.argv[1]).rglob('run_99.json')]; print(len(t),'logs, speed score', round(min(12,int(sys.argv[2]))*66.6/sum(t),1))" ../srbpso-trial/speed JOBS
 ```
 
-It must say `12 logs`. Post the speed score in the group chat. It is a rough number: 3.0 is Kaku's laptop with 3 jobs. The plan expects about 4.4 for Kaku, 2.1 for Shmuye, 3.3 to 5 for Yamlak and 4.4 to 6 for Dame.
+It must say `12 logs`. Post the speed score in the group chat. It is a rough number: 3.0 is Kaku's laptop with 3 jobs. The plan expects about 6 for Abiy, 3.3 to 5 for Yamlak, 3 to 4 for Dame, 4.4 for Kaku and 2.1 for Shmuye.
 
-* **Yamlak below 3.3:** Dame takes ALLAML and GLIOMA (split A). Agree on this before the go message.
-* **Anyone 25% or more below the plan:** check the power plug, the power mode and other programs. Repeat the test with a new `--log-dir`. If it stays low, tell the group before you start.
+* The scores of Abiy, Yamlak and Dame decide the **swap rule** in section 1.
+* **Anyone 25% or more below the plan:** check the power plug, the power mode and other programs first. Repeat the test with a new `--log-dir`. Only the repeated score counts.
 
 ### 3.5 If the setup or the trial fails
 
@@ -260,15 +260,64 @@ python tools/check_g1_independent.py --v3-dir results/logs_v3_pilot/v3 --v2-dir 
 
 ## 5. Your share
 
-These sections are for **split A**. For split B, use the same commands and replace the dataset names and `JOBS` by those of the split B table. Yamlak then runs `TCGA_UCEC` in the first command and `SMK_CAN_187` in the second.
+These sections use the split of section 1. If the go message gives you other datasets (swap rule), replace the dataset names in all your commands, and calculate `JOBS` again (2.1). The run commands stay the same otherwise. In the wave 1 check, the long method list is for TOX_171, SMK_CAN_187, Carcinom and the TCGA datasets; the short list is for the other seven.
 
 A run command may be started again at any time. It skips finished runs.
 
-### 5.1 Yamlak (Windows 11, 12 threads): the largest and slowest share
+### 5.1 Abiy (Linux, i5-12500H, 16 threads): the slowest dataset
 
-Your datasets: **SMK_CAN_187, then ALLAML and GLIOMA**. `JOBS`: 11 with 16 GiB RAM or more, 5 with 8 GiB (section 2.1). Replace the word `JOBS` in every command.
+Your datasets: **SMK_CAN_187, CLL_SUB_111 and Prostate_GE**. `JOBS`: 15 with 16 GiB RAM, 10 with 12 GiB (section 2.1). Replace the word `JOBS` in every command.
 
 SMK_CAN_187 is the slowest dataset of the campaign. After GO-A, its two `_soft` methods alone need about 79 CPU-hours (estimate).
+
+**Before you start:** sections 2 and 3 are done, and the go message of section 10 is posted.
+
+**Step 1. Open a new terminal and prepare it.** Do this in every new terminal.
+
+```bash
+cd ~/srbpso-v3
+source .venv/bin/activate
+mkdir -p results/logs_v3
+```
+
+**Step 2. Start wave 1 now. Do not wait for the pilot.** 540 runs, about 1 to 2 hours. The terminal shows nothing while it works. Leave it open.
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods always --skip-unavailable --datasets SMK_CAN_187 CLL_SUB_111 Prostate_GE --jobs JOBS >> results/logs_v3/console.log 2>&1
+```
+
+**Step 3. Check wave 1** in a second terminal (prepare it as in step 1).
+
+```bash
+python -m analysis.progress --log-dir results/logs_v3 --datasets CLL_SUB_111 Prostate_GE --methods srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
+python -m analysis.progress --log-dir results/logs_v3 --datasets SMK_CAN_187 --methods srbpso random_search f500_bpso mrmr sahu2026 lasso srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
+```
+
+Wave 1 is done when every command ends with `COMPLETE`. Expect 540 runs in total.
+
+**Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO. All datasets run in one command.
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods GROUP --skip-unavailable --datasets SMK_CAN_187 CLL_SUB_111 Prostate_GE --jobs JOBS >> results/logs_v3/console.log 2>&1
+```
+
+**Step 5. Check wave 2** with the commands of section 5.6. Expect 22 to 29 hours in total after GO-A, 6 to 8 after GO-B, 4 to 5 after NO-GO. After GO-A, one `_soft` run on SMK_CAN_187 can take 2 to 5 hours, and there may be long times without a new finished run. That is normal. Stopping loses the runs that are in progress.
+
+**Step 6.** Send the logs back (section 7).
+
+### 5.2 Yamlak (Windows 11, 12 threads): the most memory
+
+Your dataset: **TCGA_UCEC**. It needs up to 1.2 GiB per process. Replace the word `JOBS` in every command:
+
+| RAM shown by the check in 3.3 | `JOBS` |
+|---|--:|
+| 18.3 GiB or more | 11 |
+| 15.7 to 18.2 GiB | 9 |
+| 14.4 to 15.6 GiB | 8 |
+| 11 to 14.3 GiB | 5 |
+| less than 11 GiB | do not run TCGA_UCEC; swap rule 2 applies |
+
+If the memory is full or the laptop hardly reacts, press Ctrl+C and start the same command with two jobs less.
 
 **Before you start:** sections 2 and 3 are done, and the go message of section 10 is posted.
 
@@ -281,38 +330,102 @@ $env:PYTHONUTF8 = "1"
 New-Item -ItemType Directory -Force results\logs_v3 | Out-Null
 ```
 
-**Step 2. Start wave 1 now. Do not wait for the pilot.** 540 runs, about 1 to 2 hours. The terminal shows nothing while it works. Leave it open.
+**Step 2. Start wave 1 now. Do not wait for the pilot.** 300 runs, about 8 to 12 hours. The terminal shows nothing while it works. Leave it open.
 
 ```powershell
-cmd /c "python -u -m experiments.run --methods always --skip-unavailable --datasets SMK_CAN_187 --jobs JOBS >> results\logs_v3\console.log 2>&1"
-cmd /c "python -u -m experiments.run --methods always --skip-unavailable --datasets ALLAML GLIOMA --jobs JOBS >> results\logs_v3\console.log 2>&1"
+cmd /c "python -u -m experiments.run --methods always --skip-unavailable --datasets TCGA_UCEC --jobs JOBS >> results\logs_v3\console.log 2>&1"
 ```
 
 **Step 3. Check wave 1** in a second terminal (prepare it as in step 1).
 
 ```powershell
-python -m analysis.progress --log-dir results/logs_v3 --datasets ALLAML GLIOMA --methods srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
-python -m analysis.progress --log-dir results/logs_v3 --datasets SMK_CAN_187 --methods srbpso random_search f500_bpso mrmr sahu2026 lasso srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
+python -m analysis.progress --log-dir results/logs_v3 --datasets TCGA_UCEC --methods srbpso random_search f500_bpso mrmr sahu2026 lasso srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
 ```
 
-Wave 1 is done when every command ends with `COMPLETE`. Expect 540 runs in total.
+Wave 1 is done when every command ends with `COMPLETE`. Expect 300 runs in total.
 
-**Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO. The first command is the long one. The second starts by itself when the first ends.
+**Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO.
 
 ```powershell
-cmd /c "python -u -m experiments.run --methods GROUP --skip-unavailable --datasets SMK_CAN_187 --jobs JOBS >> results\logs_v3\console.log 2>&1"
-cmd /c "python -u -m experiments.run --methods GROUP --skip-unavailable --datasets ALLAML GLIOMA --jobs JOBS >> results\logs_v3\console.log 2>&1"
+cmd /c "python -u -m experiments.run --methods GROUP --skip-unavailable --datasets TCGA_UCEC --jobs JOBS >> results\logs_v3\console.log 2>&1"
 ```
 
-**Step 5. Check wave 2** with the commands of section 5.6. After GO-A expect 22 to 34 hours in total. One `_soft` run on SMK_CAN_187 can take 2 to 5 hours without any new finished run. That is normal. Stopping loses the runs that are in progress, so do not stop then.
+**Step 5. Check wave 2** with the commands of section 5.6. Expect 11 to 17 hours in total after GO-A or GO-B. After NO-GO there is no wave 2 for TCGA_UCEC: the command finds nothing to do, and your share is done after wave 1.
 
 **Step 6.** Send the logs back (section 7).
 
-### 5.2 Dame (Linux laptop)
+### 5.3 Dame (Windows or Linux, laptop not known yet)
 
-Your datasets: **TCGA_UCEC, TCGA_STAD and Prostate_GE**. These need the most memory: up to 1.2 GiB per process. `JOBS`: 9 with 16 GiB RAM, 6 with 12 GiB (section 2.1). Replace the word `JOBS` in every command.
+Your datasets: **TCGA_STAD and TOX_171**. TCGA_STAD needs up to 0.9 GiB per process. `JOBS` is the smaller of *threads minus 1* and *RAM in GiB minus 4*, rounded down (section 2.1). Examples: 8 threads with 12 or 16 GiB: 7. 12 threads with 16 GiB: 11. Replace the word `JOBS` in every command.
 
-This section is for split A. If your laptop has fewer than 8 threads or less than 12 GiB RAM, **do not start**. Say so in the group chat; then split B applies and you run nothing.
+**With less than 11 GiB RAM, do not run TCGA_STAD.** Swap rule 3 applies: your datasets are then TOX_171, CLL_SUB_111 and Prostate_GE, with 0.5 GiB per process.
+
+Use the PowerShell commands on Windows and the bash commands on Linux.
+
+**Before you start:** sections 2 and 3 are done, and the go message of section 10 is posted.
+
+**Step 1. Open a new terminal and prepare it.** Do this in every new terminal.
+
+Windows:
+
+```powershell
+cd C:\srbpso-v3
+$env:PATH = "C:\srbpso-v3\.venv\Scripts;$env:PATH"
+$env:PYTHONUTF8 = "1"
+New-Item -ItemType Directory -Force results\logs_v3 | Out-Null
+```
+
+Linux:
+
+```bash
+cd ~/srbpso-v3
+source .venv/bin/activate
+mkdir -p results/logs_v3
+```
+
+**Step 2. Start wave 1 now. Do not wait for the pilot.** 600 runs, about 8 to 11 hours. The terminal shows nothing while it works. Leave it open.
+
+Windows:
+
+```powershell
+cmd /c "python -u -m experiments.run --methods always --skip-unavailable --datasets TCGA_STAD TOX_171 --jobs JOBS >> results\logs_v3\console.log 2>&1"
+```
+
+Linux:
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods always --skip-unavailable --datasets TCGA_STAD TOX_171 --jobs JOBS >> results/logs_v3/console.log 2>&1
+```
+
+**Step 3. Check wave 1** in a second terminal (prepare it as in step 1).
+
+```text
+python -m analysis.progress --log-dir results/logs_v3 --datasets TCGA_STAD TOX_171 --methods srbpso random_search f500_bpso mrmr sahu2026 lasso srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
+```
+
+Wave 1 is done when every command ends with `COMPLETE`. Expect 600 runs in total.
+
+**Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO. Both datasets run in one command.
+
+Windows:
+
+```powershell
+cmd /c "python -u -m experiments.run --methods GROUP --skip-unavailable --datasets TCGA_STAD TOX_171 --jobs JOBS >> results\logs_v3\console.log 2>&1"
+```
+
+Linux:
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods GROUP --skip-unavailable --datasets TCGA_STAD TOX_171 --jobs JOBS >> results/logs_v3/console.log 2>&1
+```
+
+**Step 5. Check wave 2** with the commands of section 5.6. Expect 17 to 23 hours in total after GO-A, 14 to 18 after GO-B, 9 to 12 after NO-GO.
+
+**Step 6.** Send the logs back (section 7).
+
+### 5.4 Kaku (Linux, i5-1135G7, 8 threads, 15 GiB)
+
+**First the pilot (section 4), about 10 minutes.** Then your datasets: **Carcinom and GLI_85**. Close the browser and other large programs first; they used about half of the memory when we measured.
 
 **Before you start:** sections 2 and 3 are done, and the go message of section 10 is posted.
 
@@ -324,95 +437,17 @@ source .venv/bin/activate
 mkdir -p results/logs_v3
 ```
 
-**Step 2. Start wave 1 now. Do not wait for the pilot.** 720 runs, about 11 to 15 hours. The terminal shows nothing while it works. Leave it open.
+**Step 2. Start wave 1 now. Do not wait for the pilot.** 420 runs, about 4 hours. The terminal shows nothing while it works. Leave it open.
 
 ```bash
-systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods always --skip-unavailable --datasets TCGA_UCEC TCGA_STAD Prostate_GE --jobs JOBS >> results/logs_v3/console.log 2>&1
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods always --skip-unavailable --datasets Carcinom GLI_85 --jobs 7 >> results/logs_v3/console.log 2>&1
 ```
 
 **Step 3. Check wave 1** in a second terminal (prepare it as in step 1).
 
 ```bash
-python -m analysis.progress --log-dir results/logs_v3 --datasets Prostate_GE --methods srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
-python -m analysis.progress --log-dir results/logs_v3 --datasets TCGA_UCEC TCGA_STAD --methods srbpso random_search f500_bpso mrmr sahu2026 lasso srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
-```
-
-Wave 1 is done when every command ends with `COMPLETE`. Expect 720 runs in total.
-
-**Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO. All datasets run in one command.
-
-```bash
-systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods GROUP --skip-unavailable --datasets TCGA_UCEC TCGA_STAD Prostate_GE --jobs JOBS >> results/logs_v3/console.log 2>&1
-```
-
-**Step 5. Check wave 2** with the commands of section 5.6. Expect 18 to 24 hours in total after GO-A, 17 to 23 after GO-B, and little or nothing extra after NO-GO.
-
-**Step 6.** Send the logs back (section 7).
-
-### 5.3 Kaku (Linux, i5-1135G7, 8 threads, 15 GiB)
-
-**First the pilot (section 4), about 10 minutes.** Then your datasets: **Carcinom, GLI_85, CLL_SUB_111 and colon**. Close the browser and other large programs first; they used about half of the memory when we measured.
-
-**Before you start:** sections 2 and 3 are done, and the go message of section 10 is posted.
-
-**Step 1. Open a new terminal and prepare it.** Do this in every new terminal.
-
-```bash
-cd ~/srbpso-v3
-source .venv/bin/activate
-mkdir -p results/logs_v3
-```
-
-**Step 2. Start wave 1 now. Do not wait for the pilot.** 660 runs, about 4 hours. The terminal shows nothing while it works. Leave it open.
-
-```bash
-systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods always --skip-unavailable --datasets Carcinom GLI_85 CLL_SUB_111 colon --jobs 7 >> results/logs_v3/console.log 2>&1
-```
-
-**Step 3. Check wave 1** in a second terminal (prepare it as in step 1).
-
-```bash
-python -m analysis.progress --log-dir results/logs_v3 --datasets GLI_85 CLL_SUB_111 colon --methods srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
+python -m analysis.progress --log-dir results/logs_v3 --datasets GLI_85 --methods srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
 python -m analysis.progress --log-dir results/logs_v3 --datasets Carcinom --methods srbpso random_search f500_bpso mrmr sahu2026 lasso srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
-```
-
-Wave 1 is done when every command ends with `COMPLETE`. Expect 660 runs in total.
-
-**Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO. All datasets run in one command.
-
-```bash
-systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods GROUP --skip-unavailable --datasets Carcinom GLI_85 CLL_SUB_111 colon --jobs 7 >> results/logs_v3/console.log 2>&1
-```
-
-**Step 5. Check wave 2** with the commands of section 5.6. Expect about 25 hours in total after GO-A, 12 after GO-B, 7 after NO-GO.
-
-**Step 6.** Send the logs back (section 7).
-
-### 5.4 Shmuye (Linux, i3-1115G4, 4 threads, 7.4 GiB)
-
-Your datasets: **TOX_171 and lung**. They need little memory. Never use more than 3 jobs, and use 2 if the laptop starts to swap.
-
-**Before you start:** sections 2 and 3 are done, and the go message of section 10 is posted.
-
-**Step 1. Open a new terminal and prepare it.** Do this in every new terminal.
-
-```bash
-cd ~/srbpso-v3
-source .venv/bin/activate
-mkdir -p results/logs_v3
-```
-
-**Step 2. Start wave 1 now. Do not wait for the pilot.** 420 runs, about 3 hours. The terminal shows nothing while it works. Leave it open.
-
-```bash
-systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods always --skip-unavailable --datasets TOX_171 lung --jobs 3 >> results/logs_v3/console.log 2>&1
-```
-
-**Step 3. Check wave 1** in a second terminal (prepare it as in step 1).
-
-```bash
-python -m analysis.progress --log-dir results/logs_v3 --datasets lung --methods srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
-python -m analysis.progress --log-dir results/logs_v3 --datasets TOX_171 --methods srbpso random_search f500_bpso mrmr sahu2026 lasso srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
 ```
 
 Wave 1 is done when every command ends with `COMPLETE`. Expect 420 runs in total.
@@ -420,16 +455,50 @@ Wave 1 is done when every command ends with `COMPLETE`. Expect 420 runs in total
 **Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO. Both datasets run in one command.
 
 ```bash
-systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods GROUP --skip-unavailable --datasets TOX_171 lung --jobs 3 >> results/logs_v3/console.log 2>&1
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods GROUP --skip-unavailable --datasets Carcinom GLI_85 --jobs 7 >> results/logs_v3/console.log 2>&1
 ```
 
-**Step 5. Check wave 2** with the commands of section 5.6. Expect about 26 hours in total after GO-A, 14 after GO-B, 6 after NO-GO.
+**Step 5. Check wave 2** with the commands of section 5.6. Expect about 19 hours in total after GO-A, 9 after GO-B, 6 after NO-GO.
 
 **Step 6.** Send the logs back (section 7).
 
-### 5.5 Abiy (only if Abiy has a suitable laptop)
+### 5.5 Shmuye (Linux, i3-1115G4, 4 threads, 7.4 GiB)
 
-Use the section with your operating system: 5.1 for Windows, 5.3 for Linux without the pilot. Your datasets are `CLL_SUB_111 lung ALLAML GLIOMA`, in one command. `JOBS` comes from 2.1 with 0.5 GiB per process. Wave 1 has 480 runs. The other members remove these datasets from their commands.
+Your datasets: **lung, ALLAML, colon and GLIOMA**. They need little memory. Never use more than 3 jobs, and use 2 if the memory is full.
+
+**Before you start:** sections 2 and 3 are done, and the go message of section 10 is posted.
+
+**Step 1. Open a new terminal and prepare it.** Do this in every new terminal.
+
+```bash
+cd ~/srbpso-v3
+source .venv/bin/activate
+mkdir -p results/logs_v3
+```
+
+**Step 2. Start wave 1 now. Do not wait for the pilot.** 480 runs, about 1 hour. The terminal shows nothing while it works. Leave it open.
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods always --skip-unavailable --datasets lung ALLAML colon GLIOMA --jobs 3 >> results/logs_v3/console.log 2>&1
+```
+
+**Step 3. Check wave 1** in a second terminal (prepare it as in step 1).
+
+```bash
+python -m analysis.progress --log-dir results/logs_v3 --datasets lung ALLAML colon GLIOMA --methods srbpso_ipk srbpso_ip srbpso_ipx srbpso_ipx_ctl
+```
+
+Wave 1 is done when every command ends with `COMPLETE`. Expect 480 runs in total.
+
+**Step 4. Start wave 2** when wave 1 is done **and** the pilot word is posted. Replace `GROUP` with `go_a` for GO-A, `go_b` for GO-B or `nogo` for NO-GO. All datasets run in one command.
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods GROUP --skip-unavailable --datasets lung ALLAML colon GLIOMA --jobs 3 >> results/logs_v3/console.log 2>&1
+```
+
+**Step 5. Check wave 2** with the commands of section 5.6. Expect about 21 hours in total after GO-A, 15 after GO-B, 3 after NO-GO.
+
+**Step 6.** Send the logs back (section 7).
 
 ### 5.6 Check wave 2 (everyone)
 
@@ -549,7 +618,7 @@ If an assistant runs this for you, it must follow this section. It must also fol
 
 **Read in this order:** this file; `RUN_STATUS_v3.tmp` in the project folder, if it exists; sections 1–6, 11 and 12 of `PREREGISTRATION_v3.md`; the output of `python -m experiments.run --help` and `python -m analysis.progress --help`.
 
-**First, ask the student:** which member they are, whether the go message is posted and with which commit, and whether split A or B applies. Do not guess these.
+**First, ask the student:** which member they are, whether the go message is posted and with which commit, and which datasets the go message gives them. Do not guess these.
 
 **It may do alone:**
 
@@ -592,7 +661,7 @@ Get-CimInstance Win32_Process -Filter "Name like 'python%'" | Where-Object Comma
 **Status table.** Keep it in `RUN_STATUS_v3.tmp`. git ignores this name, so it does not block a run. Update it after every step, so that a new session can continue. On a new session, check the table against the progress tool; the tool is right.
 
 ```text
-member:            split (A/B):          jobs:
+member:            datasets (go message):          jobs:
 go-message commit:                       git rev-parse HEAD:
 pilot word (GO-A/GO-B/NO-GO, as posted):
 
@@ -632,11 +701,21 @@ Nobody starts the pilot or wave 1 before both points are done. The setup and the
 - [ ] **All five authors agree to the pre-registration.** Signature lines are filled in and committed before the go message, or after all runs. Not in between.
 - [ ] **Any rewrite of the git history is finished.** Every log names its commit. If the history is rewritten later, that commit disappears and the analysis refuses the logs. After the go message, nobody rewrites history or force-pushes.
 
-Then Kaku pushes the branch `revision-v3` (it was not on GitHub when this guide was written) and posts the go message:
+Then:
+
+1. Kaku pushes the branch `revision-v3` (it was not on GitHub when this guide was written) and posts its full commit.
+2. All five members do the setup and the speed test, and post CPU, RAM and score.
+3. The group applies the swap rule of section 1, once.
+4. Kaku posts the go message:
 
 ```text
 GO: campaign v3, branch revision-v3, commit <full hash>.
-Split <A or B>. Abiy takes part: <yes or no>.
+Swap rule lines used: <none, 1, 2, 3>.
+Abiy: <datasets>
+Yamlak: <datasets>
+Dame: <datasets>
+Kaku: <datasets>
+Shmuye: <datasets>
 ```
 
 If you cloned before the go message: `git pull` once, before your first run, and check the commit again.
@@ -666,7 +745,10 @@ Memory is the highest value seen for the measured methods. Stopped runs count wi
 | Kaku | 7 | 46 s / 26 s = 1.8 (CLL_SUB_111), 49 / 36 = 1.4 (lung); 1.6 used | 7 / 1.6 = 4.4 |
 | Shmuye | 3 | 1.3 to 1.45 (colon, ALLAML, Prostate_GE); 1.4 used | 3 / 1.4 = 2.1 |
 | Yamlak | 11 | 109 s / 31 s = 3.6 (GLI_85); Lasso 403 / 128 = 3.1; 3.35 used | 11 / 3.35 = 3.3 |
-| Dame, if 16 threads | – | not measured | 6 (assumption) |
+| Abiy | – | not measured | 6 (assumption; the long times use 4.5) |
+| Dame | – | laptop unknown | 4 (assumption; the long times use 3) |
+
+For Yamlak the long times use 3.3 and the short times 5, in case the laptop is faster than in the v2 logs.
 
 **Hours** = seconds per run × 30 runs, summed over the methods, ÷ 3600 = CPU-hours. CPU-hours ÷ speed = hours.
 
