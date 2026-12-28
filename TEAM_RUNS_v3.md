@@ -27,7 +27,7 @@ Times marked "estimate" were calculated, not measured. Section 11 shows how.
 * "Total" includes wave 1. It does not include setup or breaks.
 * **Abiy:** the 16-thread i5-12500H Linux laptop. It has the slowest dataset, SMK_CAN_187. Its speed is assumed, not measured, and its RAM must be confirmed.
 * **Yamlak:** a 12-thread Windows 11 laptop. It may be the strongest one, but the speed we can derive from the v2 logs does not show that. **The speed test decides** (swap rule 1). TCGA_UCEC needs the most memory per process.
-* **Dame:** nothing is known about this laptop yet. The short times assume an 8-thread laptop with speed 4, the long times speed 3.
+* **Dame:** Intel Core i7-1165G7 (4 cores, 8 threads), 19.7 GiB RAM, Windows 11 Pro. Use `--jobs 7` and the Windows commands. The speed is not measured yet: the short times assume speed 4, the long times speed 3.
 
 **Swap rule. Decide it once, before the go message.** Use the speed score from 3.4 and `ram_gib` from 3.3. Check the three lines in this order:
 
