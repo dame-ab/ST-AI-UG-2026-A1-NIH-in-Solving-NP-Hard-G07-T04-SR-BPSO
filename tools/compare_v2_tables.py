@@ -4,18 +4,22 @@ Usage: env/bin/python tools/compare_v2_tables.py <dir>
 
 Compares <dir>/<name>.csv with results/tables_v2/<name>.csv for every name in TABLES, row by row,
 as strings, on the v2 columns only. New columns and new files in <dir> are ignored, and the label
-"redundancy phase" is read as "redundancy term". Prints True if everything matches; otherwise
+"redundancy phase" is read as "redundancy term". The Nemenyi critical difference (friedman.csv, column
+cd) may differ by rounding, because SciPy returns a different last digit on different laptops. Prints True if everything matches; otherwise
 prints the first mismatch and False (exit status 1). Writes nothing.
 """
 from __future__ import annotations
 
 import csv
+import math
 import sys
 from pathlib import Path
 
 V2_DIR = Path(__file__).resolve().parent.parent / "results" / "tables_v2"
 TABLES = ("per_run", "comparison", "ablation", "wtl", "sparsity_ablation", "friedman")
 OLD_LABEL, NEW_LABEL = "redundancy phase", "redundancy term"
+ROUNDED_CELLS = {("friedman", "cd")}
+REL_TOL = 1e-12
 
 
 def read_table(path: Path) -> tuple[list[str], list[dict]]:
@@ -28,6 +32,18 @@ def read_table(path: Path) -> tuple[list[str], list[dict]]:
 
 def normalise(cell: str | None) -> str | None:
     return None if cell is None else cell.replace(OLD_LABEL, NEW_LABEL)
+
+
+def same_cell(name: str, column: str, old: str | None, new: str | None) -> bool:
+    """Exact string match; the ROUNDED_CELLS may differ by a relative REL_TOL."""
+    if normalise(old) == normalise(new):
+        return True
+    if (name, column) not in ROUNDED_CELLS:
+        return False
+    try:
+        return math.isclose(float(old), float(new), rel_tol=REL_TOL, abs_tol=0.0)
+    except (TypeError, ValueError):
+        return False
 
 
 def first_mismatch(name: str, new_dir: Path) -> str | None:
@@ -46,7 +62,7 @@ def first_mismatch(name: str, new_dir: Path) -> str | None:
         if None in new:
             return f"{name}: data row {line} has more cells than the header"
         for column in v2_columns:
-            if normalise(old[column]) != normalise(new[column]):
+            if not same_cell(name, column, old[column], new[column]):
                 return f"{name}: data row {line}, column {column}: v2 {old[column]!r}, new {new[column]!r}"
     if len(v2_rows) != len(new_rows):
         return f"{name}: v2 has {len(v2_rows)} rows, new has {len(new_rows)}"

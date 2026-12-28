@@ -20,28 +20,35 @@ win/tie/loss table of the reference against every other method; and the Friedman
 Nemenyi critical difference (Demsar, JMLR 7, 2006), both across datasets (on mean BA per dataset)
 and within each dataset (on the 30 paired runs).
 
-    python -m analysis.stats --ref srbpso
-    python -m analysis.stats --log-dir results/logs --recompute-v1-bacc   # early look at v1 logs
+Campaign v3: a new reference takes the SR-BPSO row, only runs 1-30 are read, and nothing is tested or
+compared on F, because the objectives differ (PREREGISTRATION_v3.md, section 7). The pre-registered
+across-dataset tests are in analysis/g2_gate.py and analysis/confirmatory.py.
 
-Outputs in the table directory: per_run.csv, comparison.csv, comparison.tex, ablation.csv,
-ablation.tex, wtl.csv, wtl.tex, friedman.csv
+    python -m analysis.stats --log-dir results/logs_v2 --out-dir <new folder>
+    python -m analysis.stats --ref srbpso_v3a --log-dir results/logs_v3 results/logs_v2 --out-dir results/tables_v3
+    python -m analysis.stats --log-dir results/logs --recompute-v1-bacc --out-dir <new folder>   # v1 logs
+
+Outputs in --out-dir (never a frozen folder): per_run.csv, comparison.csv, comparison.tex, ablation.csv,
+ablation.tex, sparsity_ablation.csv, wtl.csv, wtl.tex, wtl_stab.csv, wtl_size.csv, friedman.csv
 """
 from __future__ import annotations
 
 import argparse
 import csv
 import math
+import sys
 from pathlib import Path
 
 import numpy as np
 from scipy.stats import friedmanchisquare, rankdata, studentized_range, wilcoxon
 
-from analysis.logs import load_logs, per_run_values
-from common.config import LOG_DIR, TABLE_DIR
-from common.data import DATASETS
+from analysis.logs import ENET_ROWS, LASSO_ROWS, LogError, load_logs, logged_datasets, machine_note, per_run_values
+from analysis.machines import MachineMap
+from analysis.output import OutputError, safe_out_dir
 from experiments.methods import METHODS
 
 ALPHA = 0.05
+CONFIRMATORY_RUNS = range(1, 31)      # pilot (31-35) and smoke (99) runs never enter a table
 
 
 # ---- tests ------------------------------------------------------------------------------------
@@ -128,15 +135,27 @@ def _stats(vals: list[float], best: str) -> tuple[float, float, float]:
 
 
 def _group(name: str) -> str:
-    """Registry group of a row ("main" / "ablation"); expanded Lasso rows count as "main"."""
-    return METHODS[name].group if name in METHODS else "main"
+    """Registry group of a row; the expanded Lasso and Elastic Net rows count as "main"."""
+    if name in METHODS:
+        return METHODS[name].group
+    return "main" if name in LASSO_ROWS or name in ENET_ROWS else "unregistered"
+
+
+def main_rows(rows: dict, ref: str) -> dict:
+    """The rows of the main comparison: the frozen "main" group. A new reference (campaign v3) takes
+    the SR-BPSO row."""
+    replaced = "srbpso" if _group(ref) != "main" else None
+    return {m: v for m, v in rows.items() if m == ref or (_group(m) == "main" and m != replaced)}
 
 
 # ---- tables -----------------------------------------------------------------------------------
-def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
-    """Summary rows of the main comparison on one dataset, with Holm-adjusted p-values vs. ``ref``."""
-    main = {m: v for m, v in rows.items() if _group(m) == "main"}
-    meta = [m for m, v in main.items() if next(iter(v.values()))["kind"] == "metaheuristic"]
+def comparison_rows(rows: dict, dataset: str, ref: str, compare_fitness: bool = True) -> list[dict]:
+    """Summary rows of the main comparison on one dataset, with Holm-adjusted p-values vs. ``ref``.
+
+    ``compare_fitness`` = False leaves out the optimality gap and the tests on F (campaign v3).
+    """
+    main = main_rows(rows, ref)
+    meta = [m for m, v in main.items() if compare_fitness and next(iter(v.values()))["kind"] == "metaheuristic"]
     # optimality gap reference: best run-mean F over the compared metaheuristics, per run
     f_star = {}
     for m in meta:
@@ -167,10 +186,12 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
                 {q: r.get("bacc", math.nan) for q, r in main[ref].items()}, bacc)
             row["p_stab"], _, row["dmed_stab"] = paired_wilcoxon(
                 {q: r.get("stab", math.nan) for q, r in main[ref].items()}, stab)
+            row["p_size"], _, row["dmed_size"] = paired_wilcoxon(
+                {q: r["size"] for q, r in main[ref].items()}, {q: r["size"] for q, r in v.items()})
             if m in meta:
                 row["p_F"], _, row["dmed_F"] = paired_wilcoxon({q: r["fitness"] for q, r in main[ref].items()}, fit)
         out.append(row)
-    for key in ("p_acc", "p_bacc", "p_stab", "p_F"):
+    for key in ("p_acc", "p_bacc", "p_stab", "p_F", "p_size"):
         adj = holm([r.get(key, math.nan) for r in out])
         for r, a in zip(out, adj):
             r[key + "_holm"] = a
@@ -178,14 +199,13 @@ def comparison_rows(rows: dict, dataset: str, ref: str) -> list[dict]:
     for r in out:
         if r["method"] == ref or ref_row is None:
             continue
-        for metric in ("bacc", "stab"):
+        for metric, better in (("bacc", 1), ("stab", 1), ("size", -1)):      # a smaller panel is better
             d = r.get(f"dmed_{metric}", math.nan)
             if not d or math.isnan(d):          # median difference 0 or missing: use the mean difference
                 d = ref_row[f"{metric}_mean"] - r[f"{metric}_mean"]
-            r[f"wtl_{metric}"] = wtl_symbol(r.get(f"p_{metric}_holm", math.nan), d)
-    lasso_rows = ["lasso_cv", "lasso_cv_knn", "lasso_matched", "lasso_matched_knn"]
-    order = {m: i for i, m in enumerate(list(METHODS) + lasso_rows)}
-    out.sort(key=lambda r: (r["method"] == ref, order.get(r["method"], 99)))
+            r[f"wtl_{metric}"] = wtl_symbol(r.get(f"p_{metric}_holm", math.nan), better * d)
+    order = {m: i for i, m in enumerate([*METHODS, *LASSO_ROWS])}
+    out.sort(key=lambda r: (r["method"] == ref, order.get(r["method"], math.inf)))
     return out
 
 
@@ -257,6 +277,12 @@ def write_csv(path, rows: list[dict]) -> None:
         w = csv.DictWriter(fh, fieldnames=keys)
         w.writeheader()
         w.writerows(rows)
+
+
+def read_csv(path) -> list[dict]:
+    """Rows of a CSV file as dictionaries of strings."""
+    with open(path, newline="", encoding="utf-8") as fh:
+        return list(csv.DictReader(fh))
 
 
 def comparison_tex(all_rows: list[dict], ref: str) -> str:
@@ -334,10 +360,11 @@ def sparsity_rows(rows: dict, dataset: str, ref: str, alpha: float = 0.99) -> li
     return out
 
 
-def wtl_table(comp: list[dict], ref: str, metric: str = "bacc") -> list[dict]:
+def wtl_table(comp: list[dict], ref: str, metric: str = "bacc", not_counted=()) -> list[dict]:
     """One row per compared method: its win/tie/loss symbol on every dataset and the totals.
 
     The symbols are from the reference's point of view ('+' = reference significantly better).
+    Datasets in ``not_counted`` are shown but do not enter the totals.
     """
     datasets = list(dict.fromkeys(r["dataset"] for r in comp))
     methods = list(dict.fromkeys(r["method"] for r in comp if r["method"] != ref))
@@ -347,7 +374,7 @@ def wtl_table(comp: list[dict], ref: str, metric: str = "bacc") -> list[dict]:
         for d in datasets:
             hit = [r for r in comp if r["dataset"] == d and r["method"] == m]
             row[d] = hit[0].get(f"wtl_{metric}", "n/a") if hit else "n/a"
-        syms = [row[d] for d in datasets]
+        syms = [row[d] for d in datasets if d not in not_counted]
         row["W/T/L"] = f"{syms.count('+')}/{syms.count('=')}/{syms.count('-')}"
         out.append(row)
     return out
@@ -401,32 +428,28 @@ def friedman_rows(comp: list[dict], per_run_rows: list[dict], metric: str = "bac
     return out
 
 
-def main(argv=None) -> int:
-    """Command-line entry point: build every table from the logs and print a summary."""
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ref", default="srbpso", help="reference method for the paired tests")
-    ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
-    ap.add_argument("--log-dir", default=str(LOG_DIR))
-    ap.add_argument("--out-dir", default=str(TABLE_DIR))
-    ap.add_argument("--recompute-v1-bacc", action="store_true",
-                    help="rebuild balanced accuracy of v1 logs from their stored genes (in memory)")
-    args = ap.parse_args(argv)
+def add_common_f(logs: dict) -> None:
+    """Re-score unrepaired BPSO (alpha = 1) at the common alpha, for the sparsity table (in place)."""
+    for (_, m), runs in logs.items():
+        if m != "bpso_unrepaired":
+            continue
+        for log in runs.values():
+            N = log.get("n_genes")
+            for fr in log["folds"]:
+                if N and "inner_cv_error" in fr:
+                    fr["F_common"] = 0.99 * fr["inner_cv_error"] + 0.01 * fr["n_selected"] / N
 
-    logs = load_logs(args.log_dir)
-    # re-score unrepaired BPSO (alpha = 1) at the common alpha, for the sparsity table
-    for (d, m), runs in logs.items():
-        if m == "bpso_unrepaired":
-            for log in runs.values():
-                N = log.get("n_genes")
-                for fr in log["folds"]:
-                    if N and "inner_cv_error" in fr:
-                        fr["F_common"] = 0.99 * fr["inner_cv_error"] + 0.01 * fr["n_selected"] / N
-    if args.recompute_v1_bacc:
-        from analysis.recompute_v1 import add_v1_bacc
-        print(f"recomputed balanced accuracy for {add_v1_bacc(logs)} folds (every one matched its logged accuracy)")
+
+def build_tables(logs: dict, datasets, ref: str, machines: MachineMap) -> dict:
+    """Rows of per_run, comparison, ablation and sparsity_ablation over ``datasets``, and whether any
+    log is from campaign v3 (key ``v3``).
+
+    The ablation and sparsity tables exist only for the v2 reference (one objective throughout).
+    """
+    v3 = any(log.get("config", {}).get("campaign") == "v3" for runs in logs.values() for log in runs.values())
     per_run, comp, abl, spars = [], [], [], []
-    for d in args.datasets:
-        rows = per_run_values(logs, d, args.ref)
+    for d in datasets:
+        rows = per_run_values(logs, d, ref, machines)
         if not rows:
             continue
         for m, v in rows.items():
@@ -434,43 +457,94 @@ def main(argv=None) -> int:
                 per_run.append({"dataset": d, "method": m, "run": q,
                                 **{k: r.get(k, math.nan) for k in ("acc", "bacc", "size", "fitness", "time",
                                                                    "stab", "kun", "jac")}})
-        comp += comparison_rows(rows, d, args.ref)
-        abl += ablation_rows(rows, d, args.ref)
+        comp += comparison_rows(rows, d, ref, compare_fitness=not v3)
+        if v3:
+            continue
+        abl += ablation_rows(rows, d, ref)
         for q, r in rows.get("bpso_unrepaired", {}).items():
             vals = [fr["F_common"] for fr in logs[(d, "bpso_unrepaired")][q]["folds"] if "F_common" in fr]
             r["F_common"] = float(np.mean(vals)) if vals else math.nan
-        spars += sparsity_rows(rows, d, args.ref)
+        spars += sparsity_rows(rows, d, ref)
+    return {"per_run": per_run, "comparison": comp, "ablation": abl, "sparsity_ablation": spars, "v3": v3}
 
-    out = Path(args.out_dir)
+
+def _friedman_input(tables: dict) -> tuple[list[dict], list[dict]]:
+    """Comparison and per-run rows for ``friedman_rows``. RNA-seq cohorts are left out; in campaign v3
+    the within-dataset tests use the main rows only (v2 used every logged row)."""
+    from analysis.prereg import RNASEQ          # local: analysis.prereg uses the tests of this module
+    comp = [r for r in tables["comparison"] if r["dataset"] not in RNASEQ]
+    main = {(r["dataset"], r["method"]) for r in comp}
+    per_run = [r for r in tables["per_run"] if r["dataset"] not in RNASEQ
+               and (not tables["v3"] or (r["dataset"], r["method"]) in main)]
+    return comp, per_run
+
+
+def _write_tables(tables: dict, out: Path, ref: str) -> None:
+    """Write every table and print the win/tie/loss counts and the Friedman results."""
+    from analysis.prereg import RNASEQ          # local: analysis.prereg uses the tests of this module
     out.mkdir(parents=True, exist_ok=True)
-    write_csv(out / "per_run.csv", per_run)
-    write_csv(out / "comparison.csv", comp)
+    comp, abl = tables["comparison"], tables["ablation"]
+    for name in ("per_run", "comparison", "ablation", "sparsity_ablation"):
+        write_csv(out / f"{name}.csv", tables[name])
     if comp:
-        (out / "comparison.tex").write_text(comparison_tex(comp, args.ref), encoding="utf-8")
+        (out / "comparison.tex").write_text(comparison_tex(comp, ref), encoding="utf-8")
     if abl:
-        write_csv(out / "ablation.csv", abl)
-        (out / "ablation.tex").write_text(ablation_tex(abl, args.ref), encoding="utf-8")
-    if comp and any(r["method"] == args.ref for r in comp):
-        wtl = wtl_table(comp, args.ref)
+        (out / "ablation.tex").write_text(ablation_tex(abl, ref), encoding="utf-8")
+    if any(r["method"] == ref for r in comp):
+        wtl = wtl_table(comp, ref, not_counted=RNASEQ)
         write_csv(out / "wtl.csv", wtl)
         (out / "wtl.tex").write_text(wtl_tex(wtl, list(dict.fromkeys(r["dataset"] for r in comp))),
                                      encoding="utf-8")
+        for metric in ("stab", "size"):
+            write_csv(out / f"wtl_{metric}.csv", wtl_table(comp, ref, metric, RNASEQ))
         for r in wtl:
-            print(f"W/T/L (BA) {args.ref} vs {r['label']:22s} {r['W/T/L']}")
-    if spars:
-        write_csv(out / "sparsity_ablation.csv", spars)
-    fr = friedman_rows(comp, per_run)
-    if fr:
-        write_csv(out / "friedman.csv", fr)
-        for r in fr:
-            print(f"Friedman {r['scope']:15s} {r['dataset']:12s} k={r['k']} n={r['n']} "
-                  f"chi2={r['chi2']:.2f} p={r['p']:.2e} CD={r['cd']:.3f}")
+            print(f"W/T/L (BA) {ref} vs {r['label']:22s} {r['W/T/L']}")
+    fr = friedman_rows(*_friedman_input(tables))
+    write_csv(out / "friedman.csv", fr)
+    for r in fr:
+        print(f"Friedman {r['scope']:15s} {r['dataset']:12s} k={r['k']} n={r['n']} "
+              f"chi2={r['chi2']:.2f} p={r['p']:.2e} CD={r['cd']:.3f}")
 
+
+def _parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--ref", default="srbpso", help="reference method for the paired tests")
+    ap.add_argument("--datasets", nargs="+", default=None, help="default: every logged dataset")
+    ap.add_argument("--log-dir", nargs="+", required=True, help="one or more log folders, read together")
+    ap.add_argument("--out-dir", required=True, help="folder for the tables (never a frozen one)")
+    ap.add_argument("--machine-map", default=None, help="JSON file that names the laptops (analysis/machines.json)")
+    ap.add_argument("--recompute-v1-bacc", action="store_true",
+                    help="rebuild balanced accuracy of v1 logs from their stored genes (in memory)")
+    return ap
+
+
+def main(argv=None) -> int:
+    """Command-line entry point: build every table from the logs and print a summary."""
+    args = _parser().parse_args(argv)
+    try:
+        out = safe_out_dir(args.out_dir, args.log_dir)
+        machines = MachineMap.read(args.machine_map)
+        logs = load_logs(args.log_dir)
+    except (OutputError, LogError, OSError, KeyError, ValueError) as exc:
+        print(f"stats: nothing written: {exc}", file=sys.stderr)
+        return 2
+    logs = {key: {q: log for q, log in runs.items() if q in CONFIRMATORY_RUNS} for key, runs in logs.items()}
+    logs = {key: runs for key, runs in logs.items() if runs}
+    datasets = args.datasets or logged_datasets(logs)
+    add_common_f(logs)
+    if args.recompute_v1_bacc:
+        from analysis.recompute_v1 import add_v1_bacc
+        print(f"recomputed balanced accuracy for {add_v1_bacc(logs)} folds (every one matched its logged accuracy)")
+    tables = build_tables(logs, datasets, args.ref, machines)
+    _write_tables(tables, out, args.ref)
+    comp = tables["comparison"]
     for r in comp:
         p = r.get("p_acc_holm", math.nan)
         print(f"{r['dataset']:12s} {r['label']:22s} acc {r['acc_mean']:.4f}+/-{r['acc_std']:.4f}  "
               f"|s| {r['size_mean']:6.1f}  F {_f(r['F_mean'])}  gap {_f(r['gap_pp'], 2)}pp  "
               f"p_holm {_fmt_p(p).replace('$', '')}  (n={r['runs']})")
+    for note in filter(None, (machine_note(logs, d, machines) for d in datasets)):
+        print(note)
     if not any(r["method"] == args.ref for r in comp):
         print(f"note: reference method {args.ref!r} has no logs yet; p-values and Lasso-matched rows are omitted")
     print(f"tables written to {out}")

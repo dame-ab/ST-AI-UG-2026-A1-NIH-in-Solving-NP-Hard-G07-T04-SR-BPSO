@@ -1,0 +1,9 @@
+{
+ "_comment": "Laptops of PREREGISTRATION_v3.md, section 5. Used only when passed with --machine-map. Add a recorded machine label to 'aliases' to join it with the unlabelled runs of the same laptop.",
+ "machines": [
+  {"label": "i5-1135G7", "cpu_model": "i5-1135G7", "cpu_count": 8, "os": "Linux", "aliases": []},
+  {"label": "i3-1115G4", "cpu_model": "i3-1115G4", "cpu_count": 4, "os": "Linux", "aliases": []},
+  {"label": "i5-12500H", "cpu_model": "i5-12500H", "cpu_count": 16, "os": "Linux", "aliases": []},
+  {"label": "windows-12-thread", "cpu_count": 12, "os": "Windows", "aliases": []}
+ ]
+}

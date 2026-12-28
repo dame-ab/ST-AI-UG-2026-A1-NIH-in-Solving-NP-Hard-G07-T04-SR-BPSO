@@ -11,7 +11,8 @@ with diff_j(a, b) = |x_aj - x_bj| / (max_j - min_j) over the given data (0 for a
 |H_i| = min(k, n_{y_i} - 1) nearest hits, |M_i(C)| = min(k, n_C) nearest misses of class C, and
 P(C) the class prior. Every instance is used (m = n), so the weights are deterministic. Distances
 are Manhattan distances on the range-scaled genes, the usual ReliefF choice; neighbour ties are
-broken by the smaller sample index.
+broken by the smaller sample index. They are computed in blocks of at most BLOCK_BYTES, so the memory
+need does not grow with n^2 times the chunk width; the result is bit-identical for every block size.
 
 Leakage: the function only ever sees the array it is given. The engine passes the outer-training
 part D_tr, so the outer test fold never influences the weights.
@@ -21,20 +22,38 @@ from __future__ import annotations
 import numpy as np
 
 
+BLOCK_BYTES = 16 * 2**20       # size limit of the temporary (rows x n x genes) difference block
+
+
 def _scaled(X: np.ndarray) -> np.ndarray:
+    """Copy of ``X`` with every gene scaled to [0, 1]."""
     lo, hi = X.min(axis=0), X.max(axis=0)
     rng = hi - lo
     rng = np.where(rng == 0, 1.0, rng)          # constant gene -> all diffs 0
-    return (X - lo) / rng
+    Xs = X - lo
+    Xs /= rng                                   # in place: one copy of X instead of two
+    return Xs
 
 
-def _manhattan(Xs: np.ndarray, chunk: int = 256) -> np.ndarray:
-    """Pairwise Manhattan distances (n x n), accumulated over gene chunks to bound memory."""
+def _block_distances(A: np.ndarray, B: np.ndarray) -> np.ndarray:
+    """Manhattan distances between the rows of ``A`` and ``B``; frees its large temporary on return."""
+    diff = A[:, None, :] - B[None, :, :]
+    return np.abs(diff, out=diff).sum(axis=2)
+
+
+def _manhattan(Xs: np.ndarray, chunk: int = 256, max_bytes: int = BLOCK_BYTES) -> np.ndarray:
+    """Pairwise Manhattan distances (n x n), accumulated over gene chunks and blocks of rows.
+
+    The gene chunks fix the order of the floating-point sums, so ``chunk`` must stay 256 to reproduce
+    campaign v2. The row blocks only bound the memory: each distance is summed on its own.
+    """
     n, N = Xs.shape
+    rows = max(1, max_bytes // (n * chunk * Xs.itemsize))
     D = np.zeros((n, n))
     for a in range(0, N, chunk):
         B = Xs[:, a:a + chunk]
-        D += np.abs(B[:, None, :] - B[None, :, :]).sum(axis=2)
+        for r in range(0, n, rows):
+            D[r:r + rows] += _block_distances(B[r:r + rows], B)
     return D
 
 

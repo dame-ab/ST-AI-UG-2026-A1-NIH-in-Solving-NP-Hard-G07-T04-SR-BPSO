@@ -175,3 +175,39 @@ class MRMRRepair:
         """Counters accumulated over every call, for the run log."""
         return {"repair_calls": self.n_calls, "repair_empty": self.n_empty, "repair_acted": self.n_acted,
                 "pruned_guard": self.n_pruned_guard, "pruned_mrmr": self.n_pruned_mrmr}
+
+
+class RandomTruncationRepair:
+    """Control operator of Study 4 (PREREGISTRATION_v3.md, Section 8, arm c).
+
+    Same contract as :class:`MRMRRepair`, but a mask with more than K_max genes keeps K_max of its
+    selected genes, drawn uniformly without replacement from the generator of the search. Relevance is
+    used only to refill an empty mask.
+    """
+
+    def __init__(self, Z, phi: np.ndarray, K_max: int):
+        self.p_empty = np.asarray(phi, dtype=float) / np.sum(phi)
+        self.K_max = int(K_max)
+        self.n_calls = self.n_empty = self.n_acted = self.n_pruned = 0
+
+    def __call__(self, s: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+        self.n_calls += 1
+        s = np.asarray(s, dtype=bool)
+        m = int(s.sum())
+        if 1 <= m <= self.K_max:
+            return s
+        if m == 0:
+            self.n_empty += 1
+            keep = rng.choice(s.size, p=self.p_empty)
+        else:
+            self.n_acted += 1
+            self.n_pruned += m - self.K_max
+            keep = rng.choice(np.flatnonzero(s), size=self.K_max, replace=False)
+        out = np.zeros_like(s)
+        out[keep] = True
+        return out
+
+    def stats(self) -> dict:
+        """Counters accumulated over every call, for the run log."""
+        return {"repair_calls": self.n_calls, "repair_empty": self.n_empty, "repair_acted": self.n_acted,
+                "pruned_random": self.n_pruned}

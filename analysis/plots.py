@@ -1,8 +1,8 @@
 """SVG figures (guideline 4.1 / rubric: SVG convergence trajectories and boxplots).
 
-    python -m analysis.plots --ref srbpso
+    python -m analysis.plots --ref srbpso_v3a --log-dir results/logs_v3 results/logs_v2 --out-dir results/figures_v3
 
-Writes to results/figures/:
+Writes to --out-dir (never a frozen folder):
     convergence.svg           mean best-so-far F per iteration (30 runs), one panel per dataset
     convergence_size.svg      mean ||gbest||_0 per iteration, same layout
     ablation_convergence.svg  SR-BPSO vs. its ablation variants
@@ -13,6 +13,7 @@ Writes to results/figures/:
     cd_bacc.svg               Nemenyi critical-difference diagram of mean balanced-accuracy ranks
                               across datasets (Friedman test, Demsar 2006)
 
+Convergence curves are drawn only for methods that minimise the same objective as the reference.
 Each method has one fixed colour and line style in every figure (colour follows the method, not
 its rank), so it is never identified by colour alone; every multi-series panel has a legend.
 Text stays as text in the SVG (svg.fonttype = none) so it can be edited and searched.
@@ -20,7 +21,9 @@ Text stays as text in the SVG (svg.fonttype = none) so it can be edited and sear
 from __future__ import annotations
 
 import argparse
+import json
 import math
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -29,9 +32,10 @@ matplotlib.use("svg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
-from analysis.logs import load_logs, mean_curves, per_run_values  # noqa: E402
-from common.config import FIGURE_DIR, LOG_DIR  # noqa: E402
-from common.data import DATASETS  # noqa: E402
+from analysis.logs import LogError, load_logs, logged_datasets, mean_curves, per_run_values  # noqa: E402
+from analysis.output import OutputError, safe_out_dir  # noqa: E402
+from analysis.prereg import RNASEQ  # noqa: E402
+from analysis.stats import CONFIRMATORY_RUNS, comparison_rows, friedman_rows, main_rows  # noqa: E402
 from experiments.methods import METHODS  # noqa: E402
 
 # Reference categorical palette (light mode), assigned in fixed order to fixed methods.
@@ -64,6 +68,8 @@ ABL_STYLE = {
     "srbpso_H2": ("#ee7fac", (0, (1, 1)), "h"),
 }
 TEXT, TEXT2, GRID = "#191919", "#666666", "#e5e5e5"
+REPORTED = ("srbpso_v3a", "srbpso_v3b", "srbpso_ipk")   # a new reference takes the SR-BPSO style
+V3_BASELINES = ("random_search_v3", "f500_bpso_v3", "sahu2026_v3")      # share the v3 objective
 SAVE_PNG = False  # set by --png (PNG copies for slides / previews)
 
 plt.rcParams.update({
@@ -87,6 +93,7 @@ plt.rcParams.update({
 
 def _style(m: str):
     """Colour, line style and marker of a method (grey fallback for unknown names)."""
+    m = "srbpso" if m in REPORTED else m.removesuffix("_v3")
     return ABL_STYLE.get(m) or STYLE.get(m) or ("#999999", "-", "o")
 
 
@@ -221,58 +228,78 @@ def cd_diagram(avg_ranks: dict[str, float], cd: float, n_blocks: int, path: Path
     _finish(fig, [], [], path)
 
 
-def main(argv=None) -> int:
-    """Command-line entry point: draw every figure from the logs."""
+def objective(logs, method: str) -> str | None:
+    """The search objective of a method as text: its fitness settings and inner repeats."""
+    log = next((log for (_, m), runs in logs.items() if m == method for log in runs.values()), None)
+    if log is None:
+        return None
+    cfg = log.get("effective_config") or log["config"]
+    return json.dumps([cfg["fitness"], cfg.get("cv", {}).get("K_in_repeats", 1)], sort_keys=True)
+
+
+def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--ref", default="srbpso")
-    ap.add_argument("--datasets", nargs="+", default=list(DATASETS))
-    ap.add_argument("--log-dir", default=str(LOG_DIR))
-    ap.add_argument("--out-dir", default=str(FIGURE_DIR))
+    ap.add_argument("--datasets", nargs="+", default=None, help="default: every logged dataset")
+    ap.add_argument("--log-dir", nargs="+", required=True, help="one or more log folders, read together")
+    ap.add_argument("--out-dir", required=True, help="folder for the figures (never a frozen one)")
     ap.add_argument("--png", action="store_true", help="also write PNG copies (200 dpi)")
     ap.add_argument("--recompute-v1-bacc", action="store_true",
                     help="rebuild balanced accuracy of v1 logs from their stored genes (in memory)")
-    args = ap.parse_args(argv)
+    return ap
+
+
+def _draw_convergence(logs, datasets, ref: str, out: Path) -> None:
+    """Convergence figures of the main metaheuristics and of the ablation variants."""
+    present = {m for (_, m) in logs}
+    same = [m for m in METHODS if m in present and METHODS[m].kind == "metaheuristic"
+            and objective(logs, m) == objective(logs, ref if ref in present else m)]
+    meta_main = [m for m in METHODS if m in same and (METHODS[m].group == "main" or m == ref or m in V3_BASELINES)]
+    abl = [m for m, s in METHODS.items() if s.group == "ablation" and m in same]
+    convergence(logs, datasets, meta_main, out / "convergence.svg")
+    convergence(logs, datasets, meta_main, out / "convergence_size.svg", key="size_curve",
+                ylabel=r"$\|\mathbf{gbest}\|_0$", band=False)
+    if abl and ref in present:
+        convergence(logs, datasets, [ref] + abl, out / "ablation_convergence.svg")
+
+
+def _draw_boxplots(rows: dict, ref: str, out: Path) -> None:
+    """Box plots of accuracy, size, balanced accuracy and stability over the runs."""
+    order = [ref] + [m for m in METHODS if m != ref and METHODS[m].group == "main"] + \
+            ["lasso_cv", "lasso_cv_knn", "lasso_matched", "lasso_matched_knn"]
+    boxplots(rows, order, out / "box_accuracy.svg")
+    boxplots(rows, order, out / "box_size.svg", field="size", ylabel=r"selected genes $\|\mathbf{s}\|_0$")
+    for field, name, ylabel in (("bacc", "box_bacc", "balanced accuracy"),
+                                ("stab", "box_stability", "stability (Nogueira)")):
+        kept = {d: {m: v for m, v in r.items() if any(not np.isnan(x[field]) for x in v.values())}
+                for d, r in rows.items()}
+        boxplots(kept, order, out / f"{name}.svg", field=field, ylabel=ylabel)
+
+
+def main(argv=None) -> int:
+    """Command-line entry point: draw every figure from the logs."""
+    args = _parser().parse_args(argv)
     global SAVE_PNG
     SAVE_PNG = args.png
-
-    logs = load_logs(args.log_dir)
+    try:
+        out = safe_out_dir(args.out_dir, args.log_dir)
+        logs = load_logs(args.log_dir)
+    except (OutputError, LogError) as exc:
+        print(f"plots: nothing written: {exc}", file=sys.stderr)
+        return 2
+    logs = {key: kept for key, runs in logs.items()
+            if (kept := {q: log for q, log in runs.items() if q in CONFIRMATORY_RUNS})}
     if args.recompute_v1_bacc:
         from analysis.recompute_v1 import add_v1_bacc
         add_v1_bacc(logs)
-    out = Path(args.out_dir)
-    present = {m for (_, m) in logs}
-    meta_main = [m for m, s in METHODS.items() if s.kind == "metaheuristic" and s.group == "main" and m in present]
-    abl = [m for m, s in METHODS.items() if s.group == "ablation" and m in present]
+    datasets = args.datasets or logged_datasets(logs)
+    _draw_convergence(logs, datasets, args.ref, out)
+    rows = {d: main_rows(per_run_values(logs, d, args.ref), args.ref) for d in datasets}
+    _draw_boxplots(rows, args.ref, out)
 
-    convergence(logs, args.datasets, meta_main, out / "convergence.svg")
-    convergence(logs, args.datasets, meta_main, out / "convergence_size.svg", key="size_curve",
-                ylabel=r"$\|\mathbf{gbest}\|_0$", band=False)
-    if abl and args.ref in present:
-        convergence(logs, args.datasets, [args.ref] + abl, out / "ablation_convergence.svg")
-
-    order = [args.ref] + [m for m in METHODS if m != args.ref and METHODS[m].group == "main"] + \
-            ["lasso_cv", "lasso_cv_knn", "lasso_matched", "lasso_matched_knn"]
-    rows = {d: {m: v for m, v in per_run_values(logs, d, args.ref).items()
-                if m not in METHODS or METHODS[m].group == "main"} for d in args.datasets}
-    boxplots(rows, order, out / "box_accuracy.svg")
-    boxplots(rows, order, out / "box_size.svg", field="size", ylabel=r"selected genes $\|\mathbf{s}\|_0$")
-    rows_b = {d: {m: v for m, v in r.items() if any(not np.isnan(x["bacc"]) for x in v.values())}
-              for d, r in rows.items()}
-    boxplots(rows_b, order, out / "box_bacc.svg", field="bacc", ylabel="balanced accuracy")
-    rows_s = {d: {m: v for m, v in r.items() if any(not np.isnan(x["stab"]) for x in v.values())}
-              for d, r in rows.items()}
-    boxplots(rows_s, order, out / "box_stability.svg", field="stab", ylabel="stability (Nogueira)")
-
-    from analysis.stats import comparison_rows, friedman_rows   # local: stats imports this module's peers
-    comp, per_run = [], []
-    for d in args.datasets:
-        r_all = per_run_values(logs, d, args.ref)
-        if not r_all:
-            continue
-        comp += comparison_rows(r_all, d, args.ref)
-        per_run += [{"dataset": d, "method": m, "run": q, "bacc": x["bacc"]}
-                    for m, v in r_all.items() for q, x in v.items()]
-    across = [f for f in friedman_rows(comp, per_run) if f["scope"] == "across datasets"]
+    comp = [r for d in datasets if d not in RNASEQ and rows[d]
+            for r in comparison_rows(rows[d], d, args.ref, compare_fitness=False)]
+    across = [f for f in friedman_rows(comp, []) if f["scope"] == "across datasets"]
     if across:
         f = across[0]
         ranks = dict(zip(f["methods"].split(";"), (float(x) for x in f["avg_ranks"].split(";"))))
