@@ -354,7 +354,7 @@ cmd /c "python -u -m experiments.run --methods GROUP --skip-unavailable --datase
 
 **Step 6.** Send the logs back (section 7).
 
-### 5.3 Dame (Windows or Linux, laptop not known yet)
+### 5.3 Dame (Windows 11, i7-1165G7, 8 threads, 19.7 GiB)
 
 Your datasets: **TCGA_STAD and TOX_171**. TCGA_STAD needs up to 0.9 GiB per process. `JOBS` is the smaller of *threads minus 1* and *RAM in GiB minus 4*, rounded down (section 2.1). Examples: 8 threads with 12 or 16 GiB: 7. 12 threads with 16 GiB: 11. Replace the word `JOBS` in every command.
 
@@ -746,7 +746,7 @@ Memory is the highest value seen for the measured methods. Stopped runs count wi
 | Shmuye | 3 | 1.3 to 1.45 (colon, ALLAML, Prostate_GE); 1.4 used | 3 / 1.4 = 2.1 |
 | Yamlak | 11 | 109 s / 31 s = 3.6 (GLI_85); Lasso 403 / 128 = 3.1; 3.35 used | 11 / 3.35 = 3.3 |
 | Abiy | – | not measured | 6 (assumption; the long times use 4.5) |
-| Dame | – | laptop unknown | 4 (assumption; the long times use 3) |
+| Dame, i7-1165G7 | – | not measured | 4 (assumption; the long times use 3) |
 
 For Yamlak the long times use 3.3 and the short times 5, in case the laptop is faster than in the v2 logs.
 
