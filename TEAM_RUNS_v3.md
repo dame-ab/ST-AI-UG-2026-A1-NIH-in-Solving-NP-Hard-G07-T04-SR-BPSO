@@ -526,7 +526,7 @@ python -m analysis.progress --log-dir results/logs_v3 --datasets MICRO --methods
 
 **Your share is done only when every command ends with `COMPLETE`.** Expected new runs per dataset: GO-A and GO-B 420 (microarray) or 120 (TCGA); NO-GO 300 (microarray).
 
-Do not use `--methods always`, `go_a`, `go_b` or `nogo` in the progress tool yet. These groups also count the five methods of section 9, so they always say `INCOMPLETE`.
+The groups `always`, `go_a`, `go_b` and `nogo` in the progress tool also count the five methods of section 9. They say `INCOMPLETE` until the second round is finished.
 
 ## 6. If something goes wrong
 
@@ -556,9 +556,9 @@ The console log keeps old messages. Whether a problem still exists is decided by
 | `STOPPED: HEAD moved ...` or `STOPPED: source files changed` | Someone pulled, committed or edited during a run | `git rev-parse HEAD` must show the commit of the go message, and `git status --short` no source file. If both are right, run the same command again. If not, stop and ask. |
 | `FAILED dataset ...` with `could not download` | Network problem | Run `python -m common.data` until it prints 12 `ok` lines. It continues where it stopped. Then run the same command again. |
 | `SHA-256 is ..., expected ...` | The data file is damaged or not the registered one | Move that one file out of `data/raw/` and run `python -m common.data`. If it happens again, stop and ask. |
-| `these methods of the group have no module` | `--skip-unavailable` is missing | Add it (section 9). |
+| `these methods of the group have no module` | `--skip-unavailable` is missing | Add it. If you have the second-round code, stop and ask instead: all modules should be there. |
 | `systemd-inhibit` reports an error | Your Linux does not allow it | Leave out `systemd-inhibit --what=...` and switch off sleep in the system settings. |
-| `NOT RUN, module missing: ...` | The five methods of section 9 | Expected. Do nothing. |
+| `NOT RUN, module missing: ...` | The five methods of section 9 | Expected in the first round. In the second round, stop and ask. |
 | `corrupt` in the progress tool | A damaged log | Run the same run command again; it replaces the file. If it stays corrupt, stop and ask. |
 | The run command is gone, but old Python processes still hold memory | The main process was killed by force; its workers stayed | Restart the laptop, then run the same command again. |
 | No new finished run for a long time | Slow methods: `_soft` arms, or Lasso on Carcinom and TCGA | Check that the CPU is busy. If it is, wait. If the CPU is idle for 10 minutes, press Ctrl+C and run the same command again. |
@@ -680,19 +680,67 @@ Problems, and what was done:
 Questions for the group:
 ```
 
-## 9. Not available yet: the second round
+## 9. The second round: five more methods
 
-Five pre-registered methods **do not exist in the code yet**:
+The five remaining pre-registered methods now exist: `svm_rfe`, `stability_selection` and `rf_importance` (Study 3b), `masa_pso` and `en_nsga2` (Study 5). Each runs 30 times on every dataset: 5 x 12 x 30 = **1,800 runs**. Everyone keeps the same datasets, laptop and `JOBS` as in the first round.
 
-| Method | Study |
-|---|---|
-| `svm_rfe`, `stability_selection`, `rf_importance` | 3b (selectors) |
-| `masa_pso`, `en_nsga2` | 5 (recent methods) |
+**Before you start**
 
-* All run commands here use `--skip-unavailable`, so the other methods can run now. The runner names the five methods at the end (`NOT RUN, module missing`).
-* They are **not dropped**. They must run on all 12 datasets with 30 runs each: 5 × 12 × 30 = **1,800 more runs**. The campaign is not complete without them.
-* When the code is ready, a new go message gives a new commit. Everyone then updates and starts the **same wave 2 command** again, on the same laptop. It runs only what is missing.
-* Their run time is unknown. No hours in this guide include them.
+* Your first round is `COMPLETE`, no run is working, and Kaku has confirmed that your files arrived. Changing the branch stops a working run.
+* Kaku has posted the second go message with the full commit.
+* The code is on its own branch, `revision-v3-round2`. Do not pull `revision-v3`.
+* **Do not use the group words `always` or `nogo` here.** If you committed your first-round logs, they leave your folder when you change the branch, and these words would then repeat finished runs. The commands below name only the five new methods.
+
+**Step 1. Get the new code.** Prepare the terminal as in step 1 of your part of section 5, then:
+
+```text
+git fetch origin
+git switch revision-v3-round2
+git rev-parse HEAD
+git status --short
+```
+
+`git rev-parse HEAD` must print the posted commit. If you did not commit your first-round logs, `git status --short` lists them with `??`. That is fine. Then create the log folder if it is gone: `mkdir -p results/logs_v3` (Linux) or `New-Item -ItemType Directory -Force results\logs_v3 | Out-Null` (Windows).
+
+**Step 2. Check** (about 2 minutes). The first command must print `360 of 360 files are correct`. MASA-PSO reads these stored gene rankings; do not compute them again.
+
+```text
+python tools/make_mic_ranks.py --datasets v3 --runs 1-30 --check
+python -m tests.test_v3_selectors
+python -m tests.test_v3_en_nsga2
+python -m tests.test_v3_masa_pso
+python -u -m experiments.run --methods svm_rfe stability_selection rf_importance masa_pso en_nsga2 --config configs/v3.json --datasets colon --runs 99 --jobs 2 --log-dir ../srbpso-trial/round2
+```
+
+Every test line must start with `ok` (or `skipped`), and the trial must finish five runs. These methods have not been run on Windows before. If something fails, stop and send the complete output (section 3.5).
+
+**Step 3. Run.** Replace `DATASETS` with your datasets, separated by spaces, and `JOBS` with your number.
+
+Linux:
+
+```bash
+systemd-inhibit --what=idle:sleep:handle-lid-switch python -u -m experiments.run --methods svm_rfe stability_selection rf_importance masa_pso en_nsga2 --config configs/v3.json --datasets DATASETS --jobs JOBS >> results/logs_v3/console.log 2>&1
+```
+
+Windows:
+
+```powershell
+cmd /c "python -u -m experiments.run --methods svm_rfe stability_selection rf_importance masa_pso en_nsga2 --config configs/v3.json --datasets DATASETS --jobs JOBS >> results\logs_v3\console.log 2>&1"
+```
+
+If it stops, start the same command again. It continues where it stopped.
+
+**Step 4. Check progress**, at any time, in a second terminal:
+
+```text
+python -m analysis.progress --log-dir results/logs_v3 --datasets DATASETS --methods svm_rfe stability_selection rf_importance masa_pso en_nsga2
+```
+
+Expected: 150 runs per dataset, so Abiy 450, Yamlak 150, Dame 300, Kaku 300, Shmuye 600, and then `COMPLETE`.
+
+**Step 5. Send the logs** as a zip (section 7).
+
+**Time.** Stability selection takes most of it. Rough estimates from single measurements: about 3 hours for Kaku and 7 to 8 for Yamlak. The others were not measured.
 
 ## 10. Settle this before the first counted run
 
