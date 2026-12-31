@@ -85,13 +85,16 @@ subset-size trajectories, ablation convergence, and accuracy and subset-size box
 
 Group G07, Topic 04: School of Information Technology and Engineering (SITE), Addis Ababa University.
 
-| Member | Review (Sec. 2) | Implementation | Experiments | Analysis & writing | Paper & presentation |
-|---|:-:|:-:|:-:|:-:|:-:|
-| Dame Abera | ✓ | ✓ (lead) | ✓ colon, GLIOMA, Prostate_GE | | |
-| Abiy Hailu | ✓ | | ✓ lung | | ✓ LaTeX |
-| Kaku Amsalu | ✓ | | ✓ ALLAML | ✓ table verification | |
-| Shmuye Ayalneh | ✓ | ✓ code review (Sec. 3 vs. code), README | | ✓ results analysis | |
-| Yamlak Negash | ✓ | | | ✓ Sec. 4.2–5 draft | ✓ proofreading, slides |
+All members took part in the literature review (Sec. 2). Campaign v1 is the first version of the
+project, v2 the main experiments of the current paper, and v3 its pre-registered extension.
+
+| Member | Implementation | Experiments | Analysis, writing and presentation |
+|---|---|---|---|
+| Dame Abera | v1 lead: SR-BPSO engine, first baselines, 30-run runner, statistics and plots | v1: colon, GLIOMA, Prostate_GE; v3: TCGA_STAD, TOX_171 | v1 results tables, figures and summary |
+| Abiy Hailu | v2: ReliefF prior, mRMR repair, hybrids, new baselines, stability and rank statistics | v1: lung; v2: runs 1–2 of colon, ALLAML, Prostate_GE and GLI_85; v3: SMK_CAN_187, CLL_SUB_111, Prostate_GE | v2 statistics, tables and figures; LaTeX |
+| Kaku Amsalu | v3: analysis plan, new variants, selectors and recent methods, test scripts; offline operator tests | v1: ALLAML; v2: CLL_SUB_111, lung, GLIOMA; v3: pilot, Carcinom, GLI_85 | table verification; v3 statistics and tables; paper text of the extension |
+| Shmuye Ayalneh | code review (Sec. 3 against the code) | v2: colon, ALLAML, Prostate_GE; v3: colon, ALLAML, GLIOMA, lung | results analysis; README |
+| Yamlak Negash | generalisation-gap and gene-stability scripts; code comments | v2: GLI_85; v3: TCGA_UCEC | draft of Sec. 4.2–5; proofreading; slides |
 
 ## Repository layout
 
