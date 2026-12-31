@@ -14,6 +14,12 @@ AAU SITE · Selected Topics in AI (ST-AI-2026) · Assignment 2 · Group 07 · To
 
 ## Results
 
+**Results of the current paper:** the main experiments are campaign v2
+([summary](results/RESULTS_SUMMARY_v2.md), logs in `results/logs_v2/`), and the pre-registered
+extension is campaign v3 ([summary](results/RESULTS_SUMMARY_v3.md), logs in `results/logs_v3/`,
+plan in [PREREGISTRATION_v3.md](PREREGISTRATION_v3.md)). The rest of this section describes the
+earlier campaign v1.
+
 All 1,650 runs (5 datasets x 11 methods x 30 runs) are in `results/logs/`. Every value below is
 the mean over 30 runs of the per-run mean over 5 outer folds. The p-values come from two-sided
 Wilcoxon signed-rank tests on the 30 paired runs, Holm-corrected per dataset. Full tables:

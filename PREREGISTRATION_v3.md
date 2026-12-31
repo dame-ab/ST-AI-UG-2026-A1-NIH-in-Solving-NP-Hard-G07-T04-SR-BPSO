@@ -424,3 +424,16 @@ By signing, I confirm that I have read this document, agree to the objective (se
 | Kaku Amsalu | | |
 | Shmuye Ayalneh | | |
 | Yamlak Negash | | |
+
+## Pilot outcome (entered 31 December 2026)
+
+This entry was written after all runs and tests of the campaign were finished. The decision itself was made by the gate script before the first confirmatory run.
+
+- The pilot (runs 31–35 on colon and GLI_85) ran on 28 December 2026 at commit `fad67eb`. The gate script returned **NO-GO**: neither version met the gap criterion on either dataset, and the mean gain in balanced accuracy was −0.032 for `srbpso_v3a` and +0.013 for `srbpso_v3b` (0.02 was required).
+- As section 6 prescribes, the reported method became `srbpso_ipk` and the final outcome is F.
+- Logs: `results/logs_v3_pilot/`. Result file of the gate: `results/tables_v3/pilot_g1.json`.
+
+## Deviations (entered 31 December 2026)
+
+- **Enrichment not carried out.** The exploratory GO and KEGG analysis (Study 6) was not done, and no result of it is reported. The paper says so. The results of all other studies were known when this entry was written.
+- **Two rounds of runs.** The three selectors of Study 3 and the two recent methods of Study 5 were implemented after the other arms and run at commit `1415ba0`; all other confirmatory runs used commit `fad67eb`. All planned runs of both rounds were completed.
