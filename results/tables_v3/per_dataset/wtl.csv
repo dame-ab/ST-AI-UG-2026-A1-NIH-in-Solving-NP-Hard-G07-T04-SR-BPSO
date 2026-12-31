@@ -1,0 +1,13 @@
+method,label,colon,ALLAML,GLIOMA,lung,Prostate_GE,GLI_85,CLL_SUB_111,TOX_171,SMK_CAN_187,Carcinom,W/T/L
+random_search,Random Search,=,=,-,-,=,-,=,-,=,-,0/5/5
+bpso,BPSO,-,=,-,-,-,-,=,n/a,n/a,n/a,0/2/5
+bgwo,BGWO,-,=,-,-,-,-,=,n/a,n/a,n/a,0/2/5
+f500_bpso,F-500+BPSO,-,-,-,-,-,-,-,-,=,-,0/1/9
+elastic_net,Elastic Net,-,=,+,+,-,+,+,n/a,n/a,n/a,4/1/2
+mrmr,mRMR + 3-NN,-,-,-,-,-,-,-,-,-,-,0/0/10
+sahu2026,mRMR-BLO (Sahu 2026),-,-,-,-,-,-,-,-,-,-,0/0/10
+lasso_cv,Lasso-CV,-,-,=,-,-,-,-,-,-,-,0/1/9
+lasso_cv_knn,Lasso-CV + 3-NN,-,-,-,-,-,-,-,-,-,-,0/0/10
+lasso_matched,Lasso-matched,=,=,+,+,-,-,-,+,-,+,4/2/4
+lasso_matched_knn,Lasso-matched + 3-NN,=,=,+,+,-,-,-,-,-,-,2/2/6
+elastic_net_knn,Elastic Net + 3-NN,-,-,-,+,-,-,-,n/a,n/a,n/a,1/0/6

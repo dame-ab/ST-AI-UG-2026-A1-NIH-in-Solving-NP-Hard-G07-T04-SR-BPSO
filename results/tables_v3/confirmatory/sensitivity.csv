@@ -1,0 +1,13 @@
+family,first,second,metric,test,margin,n_datasets,mean_difference,n_used,n_zero,w_plus,w_minus,direction,p,status,p_holm,significant
+G2 BA,srbpso_ipk,mrmr,bacc,two-sided,,8,-0.1430031790070716,8,0,0.0,36.0,lower,0.0078125,ok,0.0234375,True
+G2 BA,srbpso_ipk,lasso_matched_knn,bacc,two-sided,,8,-0.033130092777187106,8,0,10.0,26.0,lower,0.3125,ok,0.3125,False
+G2 BA,srbpso_ipk,sahu2026,bacc,two-sided,,8,-0.1272458200952719,8,0,0.0,36.0,lower,0.0078125,ok,0.0234375,True
+G2 stability,srbpso_ipk,mrmr,stab,two-sided,,8,-0.42166024295647797,8,0,0.0,36.0,lower,0.0078125,ok,0.0234375,True
+G2 stability,srbpso_ipk,lasso_cv_knn,stab,two-sided,,8,-0.40459995221987427,8,0,0.0,36.0,lower,0.0078125,ok,0.0234375,True
+G2 stability,srbpso_ipk,sahu2026,stab,two-sided,,8,-0.20926724971528798,8,0,0.0,36.0,lower,0.0078125,ok,0.0234375,True
+G2 size,srbpso_ipk,mrmr,size,two-sided,,8,-22.010833333333334,8,0,0.0,36.0,lower,0.0078125,ok,0.0234375,True
+G2 size,srbpso_ipk,lasso_matched_knn,size,two-sided,,8,1.9875000000000016,8,0,36.0,0.0,higher,0.0078125,ok,0.0234375,True
+G2 size,srbpso_ipk,sahu2026,size,two-sided,,8,-10.552499999999997,8,0,0.0,36.0,lower,0.0078125,ok,0.0234375,True
+G2 BA non-inferiority,srbpso_ipk,mrmr,bacc,non-inferiority,0.02,8,-0.1430031790070716,8,0,0.0,36.0,lower,1.0,ok,1.0,False
+G2 BA non-inferiority,srbpso_ipk,lasso_matched_knn,bacc,non-inferiority,0.02,8,-0.033130092777187106,8,0,12.0,24.0,lower,0.80859375,ok,1.0,False
+G2 BA non-inferiority,srbpso_ipk,sahu2026,bacc,non-inferiority,0.02,8,-0.1272458200952719,8,0,0.0,36.0,lower,1.0,ok,1.0,False

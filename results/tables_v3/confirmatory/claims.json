@@ -1,0 +1,30 @@
+{
+ "pilot_decision": "NO-GO",
+ "ref": "srbpso_ipk",
+ "accepted_missing": null,
+ "g2": {
+  "outcome": "F",
+  "pilot_decision": "NO-GO",
+  "checks": {
+   "BA higher than mRMR and Lasso": false,
+   "stability higher than mRMR and Lasso": false,
+   "BA non-inferior to all three": false,
+   "panels smaller than all three": false,
+   "stability higher than all three": false
+  }
+ },
+ "repair": {
+  "hard_cardinality_repair": {
+   "claim": "Hard-cardinality repair matters",
+   "holds": true
+  },
+  "mrmr_operator": {
+   "claim": "The mRMR repair operator matters",
+   "holds": false
+  }
+ },
+ "mutation": {
+  "claim": "The mutation does not help",
+  "holds": true
+ }
+}
